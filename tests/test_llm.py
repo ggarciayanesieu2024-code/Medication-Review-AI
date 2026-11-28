@@ -34,6 +34,16 @@ def test_not_found_response():
     assert response.citations == []
 
 
+@pytest.mark.parametrize("text", ["not_found", " found ", "no_evidence", "   ", "null"])
+def test_status_codes_are_not_valid_user_facing_answers(text):
+    from src.llm import PatientQuestionAnswer
+
+    with pytest.raises(ValidationError, match="explain the result"):
+        StructuredOutputRAG(status="not_found", description=text, citations=[])
+    with pytest.raises(ValidationError, match="explain the result"):
+        PatientQuestionAnswer(status="not_found", answer=text)
+
+
 def test_invalid_status():
     """Reject statuses not allowed by the RAG specification."""
     with pytest.raises(ValidationError):

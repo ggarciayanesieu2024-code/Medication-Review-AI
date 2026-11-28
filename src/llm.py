@@ -37,6 +37,9 @@ class StructuredOutputRAG(BaseModel):
     def validate_citations(self):
         """Require citations for findings and none when evidence is missing."""
 
+        if self.description.strip().casefold() in {"", "found", "not_found", "no_evidence", "null", "none", "n/a"}:
+            raise ValueError("description must explain the result, not repeat a status code.")
+
         if self.status == "found" and not self.citations:
             raise ValueError("A found response requires citations.")
 
@@ -70,6 +73,8 @@ class PatientQuestionAnswer(BaseModel):
 
     @model_validator(mode="after")
     def validate_evidence(self):
+        if self.answer.strip().casefold() in {"", "found", "not_found", "no_evidence", "null", "none", "n/a"}:
+            raise ValueError("answer must explain the result, not repeat a status code.")
         evidence = bool(self.citations or self.finding_ids)
         if self.status == "found" and not evidence:
             raise ValueError("An answer requires supporting evidence.")
@@ -78,7 +83,7 @@ class PatientQuestionAnswer(BaseModel):
         return self
 
 
-def _generate_json(
+def generate_json(
     messages: list[dict[str, str]], response_model: type[BaseModel],
     *, model: str | None = None, temperature: float | None = None,
 ):
@@ -133,7 +138,7 @@ def llm_medication_review(
     messages: list[dict[str, str]], *, model: str | None = None, temperature: float | None = None,
 ) -> StructuredOutputRAG:
     """Generate the structured evidence response used by the RAG pipeline."""
-    return _generate_json(messages, StructuredOutputRAG, model=model, temperature=temperature)
+    return generate_json(messages, StructuredOutputRAG, model=model, temperature=temperature)
 
 
 def llm_prepare_question(
@@ -182,7 +187,7 @@ Use review for an explicit request for an overall medication review.
 For clarify, provide a concise clarification in the question's language.
 For other intents, clarification is null. Do not answer the medical question.
 """
-    return _generate_json([
+    return generate_json([
         {"role": "system", "content": instructions},
         {"role": "user", "content": json.dumps({
             "question": question, "patient": patient, "catalogue": medicines,
@@ -194,4 +199,4 @@ def llm_answer_patient_question(
     messages: list[dict[str, str]], *, model: str | None = None, temperature: float | None = None,
 ) -> PatientQuestionAnswer:
     """Generate a focused answer; the RAG module checks its evidence references."""
-    return _generate_json(messages, PatientQuestionAnswer, model=model, temperature=temperature)
+    return generate_json(messages, PatientQuestionAnswer, model=model, temperature=temperature)

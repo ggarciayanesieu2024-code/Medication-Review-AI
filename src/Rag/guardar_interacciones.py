@@ -4,7 +4,7 @@ Run on a computer where the model is set up (full requirements.txt, the search
 index built from the shared CIMA file, GROQ_API_KEY in .env), from the project
 root:
 
-    python -m src.guardar_interacciones
+    python -m src.Rag.guardar_interacciones
 
 It writes data/interacciones_guardadas.json with one answer per (technical
 sheet, ingredient) search for the medicines in data/catalogo_medicamentos.json.

@@ -77,6 +77,10 @@ REASON_TEXT = {
     "invalid_citation": "the model's answer quoted text that could not be verified",
     "invalid_response": "the model's answer was not in the expected format",
     "generation_failed": "the model could not be reached",
+    "rate_limited": "the model service reached its request/token limit; wait before trying again",
+    "daily_quota_reached": "the AI service's daily quota has been reached; try again when the quota resets",
+    "model_auth_failed": "the model service rejected the API credentials or access permissions",
+    "model_unavailable": "the model service is temporarily unavailable; try again later",
     "context_too_large": "the evidence exceeds the model request-size limit",
     "legacy_unclassified": "the historical answer requires updated interaction classification",
     "not_stored": "this search is not in the stored model answers",
@@ -377,6 +381,7 @@ def review_request(
     progress: Progress | None = None,
     k: int | None = None,
     generation_options: dict | None = None,
+    allow_source_fetch: bool = False,
 ) -> QuestionResult:
     """Review the patient sheet, optionally answering a doctor's question.
 
@@ -419,7 +424,7 @@ def review_request(
         return result
 
     from src.llm import llm_prepare_question
-    from src.Rag.rag import answer_patient_question
+    from src.Rag.rag import answer_patient_question, model_error_reason
 
     if progress:
         progress(0, 1, "Understanding the question")
@@ -431,7 +436,9 @@ def review_request(
             **(generation_options or {}),
         )
     except Exception as exc:
-        result.clarification = "The question could not be interpreted. Try again or leave it empty for a standard review."
+        why = REASON_TEXT[model_error_reason(exc)]
+        result.clarification = ("The question could not be interpreted: " + why
+                                + ". Try again or leave it empty for a standard review.")
         result.checks.could_not_check.append(f"Question interpretation failed ({type(exc).__name__}).")
         return result
     if plan.intent == "clarify":
@@ -479,6 +486,7 @@ def review_request(
             question, plan.search_question, patient_context, scope,
             [finding.model_dump(mode="json") for finding in result.checks.findings], limitations,
             **rag_options,
+            **({"allow_source_fetch": True} if allow_source_fetch else {}),
         )
     except Exception as exc:
         result.checks.could_not_check.append(f"Question search failed ({type(exc).__name__}).")

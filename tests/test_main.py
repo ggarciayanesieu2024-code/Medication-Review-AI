@@ -79,7 +79,7 @@ class FakeModel:
 # ---------------------------------------------------------------- medicine list
 
 def _all_patient_medicines():
-    paths = sorted(path for path in PATIENTS_DIR.glob("*.json") if path.name != "patient_scenarios.json") + [PROJECT_ROOT / "data" / "demo" / "pacientes_demo.json"]
+    paths = sorted(PATIENTS_DIR.glob("*.json")) + [PROJECT_ROOT / "data" / "demo" / "pacientes_demo.json"]
     for path in paths:
         data = json.loads(path.read_text(encoding="utf-8"))
         for patient in data if isinstance(data, list) else [data]:
@@ -540,8 +540,27 @@ def test_no_stored_file_means_none(tmp_path):
     assert load_stored_answers(tmp_path / "missing.json") is None
 
 
+def test_historical_answers_stay_archived_and_do_not_count_as_completed_searches(tmp_path):
+    path = tmp_path / "interacciones_guardadas.json"
+    active = {"sheet": "88372", "ingredient": "warfarina", **_found("88372")}
+    archive = {"generated_at": "2026-11-23", "answers": [
+        {"sheet": "88372", "ingredient": "warfarina", "status": "not_found", "response": None},
+        {"sheet": "88372", "ingredient": "amlodipino", "status": "not_found", "response": None},
+    ]}
+    path.write_text(json.dumps({"answers": [active], "historical_cache": archive}), encoding="utf-8")
+    replay = stored_review(load_stored_answers(path))
+    assert replay("88372", "warfarina")["response"]["interaction_detected"] is True
+    assert replay("88372", "amlodipino")["reason"] == "not_stored"
+
+    model = FakeModel()
+    counts = save_answers(path, model, [("88372", "warfarina"), ("88372", "amlodipino")], log=lambda _: None)
+    assert model.calls == [("88372", "amlodipino")]
+    assert counts == {"asked": 1, "skipped": 1, "kept": 1, "retry_later": 0}
+    assert json.loads(path.read_text(encoding="utf-8"))["historical_cache"] == archive
+
+
 def test_storing_script_stops_without_the_model(monkeypatch, capsys):
-    from src import guardar_interacciones
+    from src.Rag import guardar_interacciones
 
     monkeypatch.setattr(guardar_interacciones, "model_status", lambda: (False, "no key"))
     assert guardar_interacciones.main([]) == 1

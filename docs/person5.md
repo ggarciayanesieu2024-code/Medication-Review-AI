@@ -9,8 +9,8 @@ Last updated: 20 November 2026 (stored model answers and backup codes, so the sh
 | 1. Streamlit screen (`app.py`) | Done. Two tabs, **Review current medicines** and **Check a new medicine**, both using Person 2's rules and Person 3's model when available. |
 | 2. Report (`src/Reports/informe.py`, `src/Reports/exportar.py`) | Done. Saves PDF and web page to `output/`. |
 | 3. Safety cases and report tests | Report and check tests done (`tests/test_informe.py`, `tests/test_main.py`). Safety fixtures included, with documented known gaps. |
-| 4. 20 evaluation questions (`src/Evaluation/evaluation_questions.json`) | Prepared: 15 development and 5 reserved cases with source-checked draft expectations for review. |
-| 5. Metrics (`src/Evaluation/`) | RAG source/status/interaction scoring implemented in `evaluar.py`; answer relevance and patient-rule scenarios still require manual inspection. |
+| 4. Labelled cases (`src/Evaluation/evaluation_cases.json`) | 24 standalone questions and 12 patient workflows, with existing draft references and required/forbidden answer content. Section 7 evaluates the final displayed output. |
+| 5. Metrics (`src/Evaluation/evaluar.py`) | One evaluator: final-answer/reference grading, structured-label checks, coverage and supporting retrieval diagnostics. Live grading is model-based and requires review; no manual-rating entry. |
 | 6. Evaluation write-up | Pending. |
 
 ## Run the screen
@@ -91,10 +91,12 @@ Each model answer is one of three kinds, kept apart on purpose:
 The shared link cannot run the model (no CIMA file, no key, no heavy libraries). Instead, someone with the model set up runs, once:
 
 ```bash
-python -m src.guardar_interacciones
+python -m src.Rag.guardar_interacciones
 ```
 
-It asks the model every search any patient or new medicine can need (305 for the current medicine list: each technical sheet, searched for every other ingredient) and saves the answers in `data/interacciones_guardadas.json`. Then upload that file to GitHub (and **Sync fork** for the link).
+It asks the model every search any patient or new medicine can need (435 for the current medicine list: each technical sheet, searched for every other ingredient) and saves the answers in `data/interacciones_guardadas.json`. Then upload that file to GitHub (and **Sync fork** for the link).
+
+This is the single stored-answer file. Its `answers` list contains the 414 active records from the November 28 run; its `metadata` coverage and `generated_at` are unchanged. The former root cache dated November 23 had 17 extra searches and 18 older versions of updated answers. These 35 differing records are preserved under `historical_cache`, with the old date and source hash. The other 269 records were already identical to active answers. The loader reads only `answers`, so historical entries are not replayed as current results and do not increase the current coverage. Regenerating from scratch with `--start-over` replaces the entire cache file.
 
 - **Rate limit:** questions that reach the model are spaced 2 seconds apart (`--pause`) to stay under Groq's free-tier limit. Searches with no matching fragment do not call the model.
 - **What is kept:** found, not found and rejected answers. Errors such as the API limit are not saved, so running the command again only retries those.
@@ -172,10 +174,11 @@ Phrases to avoid, because they block safe text:
 | `data/demo/hallazgos_ejemplo.json` | Sample findings, used only when neither the rules nor the model are available |
 | `tests/test_main.py` | Both tabs with a stand-in model and Person 2's real rules (with codes written in the test) |
 | `tests/test_informe.py` | Footer, structure, safety and download tests; development and evaluation patients kept apart |
-| `src/guardar_interacciones.py` | Generates stored interaction answers |
-| `data/interacciones_guardadas.json` | Historical stored answers |
+| `src/Rag/guardar_interacciones.py` | Generates stored interaction answers |
+| `data/interacciones_guardadas.json` | Active stored answers and the preserved historical records |
 | `tests/fixtures/safety_cases.json` | Safety examples and known gaps |
-| `evaluacion/evaluar.py` | Earlier patient-level evaluator, retained for reconciliation |
+| `src/Evaluation/evaluar.py` | Unified standalone/patient evaluator, with live grading and offline stored replay modes |
+| `docs/resultados_antes.json` | Historical patient-evaluation baseline |
 
 Run `uv pip install -r requirements.txt` to install the full project, including ReportLab for PDF export. The root file is the only requirements file and serves both local development and website deployment. Adding `output/` to `.gitignore` keeps saved reports out of Git.
 

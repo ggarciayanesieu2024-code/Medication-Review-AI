@@ -46,6 +46,70 @@ def api_response(answer, finish_reason="stop"):
     )])
 
 
+@pytest.mark.parametrize("question", [
+    "what is paracetamol used for", "Indicaciones terapéuticas",
+    "¿Para qué sirve este medicamento?", "What are the indications?",
+])
+def test_app_indications_fetches_missing_evidence_and_verifies_live_answer(pipeline, monkeypatch, question):
+    from src.Data import parse_cima
+
+    search, generate, _ = pipeline
+    search.return_value = []
+    text = "Este medicamento esta indicado para el tratamiento del dolor leve y de la fiebre."
+    fetch = Mock(return_value=[
+        {"seccion": "4.1", "titulo": "Indicaciones terapeuticas", "contenido": f"<p>{text}</p>"},
+        {"seccion": "4.1", "contenido": f"<p>{text}</p>"},  # API duplicates must not duplicate evidence.
+        {"seccion": "4.5", "contenido": "An unrelated section must not enter this answer."},
+    ])
+    monkeypatch.setattr(parse_cima, "fetch_json", fetch)
+    answer = {"status": "found", "description": "La ficha describe las indicaciones.",
+              "citations": [{"nregistro": "0123", "seccion": "4.1", "literal_quote": text}]}
+    generate.return_value = api_response(answer)
+    result = rag.answer_question(question, nregistro="0123", allow_source_fetch=True)
+    assert result["status"] == "found"
+    assert result["response"] == answer
+    assert len(result["fragments"]) == 1
+    assert result["fragments"][0]["source_origin"] == "official_cima"
+    assert search.call_args.kwargs["sections"] == ["4.1"]
+    fetch.assert_called_once_with("docSegmentado/contenido/1", {"nregistro": "0123", "seccion": "4.1"}, None, False)
+
+
+def test_offline_evaluation_and_explicit_filters_never_fetch_sources(pipeline, monkeypatch):
+    from src.Data import parse_cima
+
+    search, _, _ = pipeline
+    fetch = Mock(side_effect=AssertionError("Offline or explicitly scoped runs must not fetch CIMA."))
+    monkeypatch.setattr(parse_cima, "fetch_json", fetch)
+    rag.prepare_general_search("What is it used for?", nregistro="0123")
+    assert search.call_args.kwargs["sections"] is None
+    rag.prepare_general_search("What is it used for?", nregistro="0123", sections=["4.5"], allow_source_fetch=True)
+    assert search.call_args.kwargs["sections"] == ["4.5"]
+    rag.prepare_general_search("Interactions with medicines used for pain?", nregistro="0123", allow_source_fetch=True)
+    assert search.call_args.kwargs["sections"] is None
+    fetch.assert_not_called()
+
+
+def test_existing_indications_evidence_is_reused_without_download(pipeline, monkeypatch):
+    from src.Data import parse_cima
+
+    search, _, _ = pipeline
+    fetch = Mock(side_effect=AssertionError("Existing evidence should be reused."))
+    monkeypatch.setattr(parse_cima, "fetch_json", fetch)
+    rag.prepare_general_search("What is this used for?", nregistro="0123", allow_source_fetch=True)
+    fetch.assert_not_called()
+
+
+def test_cima_failure_is_not_reported_as_absent_evidence(pipeline, monkeypatch):
+    from src.Data import parse_cima
+
+    search, generate, _ = pipeline
+    search.return_value = []
+    monkeypatch.setattr(parse_cima, "fetch_json", Mock(side_effect=parse_cima.FetchError("Unavailable")))
+    with pytest.raises(parse_cima.FetchError):
+        rag.answer_question("What is it used for?", nregistro="0123", allow_source_fetch=True)
+    generate.assert_not_called()
+
+
 def test_general_answer_passes_all_checks(pipeline):
     search, generate, answer = pipeline
     generate.return_value = api_response(answer)
@@ -168,6 +232,30 @@ def test_missing_key_is_an_error_not_missing_evidence(pipeline, monkeypatch):
     assert result["reason"] == "generation_failed"
     assert result["response"] is None
     generate.assert_not_called()
+
+
+@pytest.mark.parametrize("status,reason", [(429, "rate_limited"), (401, "model_auth_failed"),
+                                           (503, "model_unavailable"), (413, "context_too_large")])
+def test_service_failures_remain_distinct_from_missing_evidence(pipeline, status, reason):
+    _, generate, _ = pipeline
+    error = RuntimeError("Synthetic provider failure")
+    error.status_code = status
+    generate.side_effect = error
+    result = rag.answer_question("Question")
+    assert result["status"] == "error"
+    assert result["reason"] == reason
+    assert result["response"] is None
+
+
+def test_daily_quota_failure_is_identified_explicitly(pipeline):
+    _, generate, _ = pipeline
+    error = RuntimeError("Synthetic quota failure")
+    error.status_code = 429
+    error.body = {"error": {"message": "Rate limit reached on tokens per day (TPD)."}}
+    generate.side_effect = error
+    result = rag.answer_question("Question")
+    assert result["status"] == "error"
+    assert result["reason"] == "daily_quota_reached"
 
 
 def test_token_truncation_is_rejected_without_schema_retry(pipeline):

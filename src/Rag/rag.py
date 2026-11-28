@@ -21,6 +21,7 @@ No retrieved evidence means "not found", never "safe" or "no interaction".
 """
 
 import json
+import re
 import unicodedata
 
 from groq import GroqError
@@ -37,6 +38,25 @@ from src.config import (
 from src.llm import StructuredOutputRAG, llm_medication_review
 from src.Rag.verificacion import Fragment, verificar_cita
 from src.safety import find_forbidden_phrases
+
+
+def model_error_reason(error):
+    """Keep service/limit failures distinct from missing clinical evidence."""
+    status = getattr(error, "status_code", None)
+    if status == 413:
+        return "context_too_large"
+    if status == 429:
+        body = getattr(error, "body", {})
+        detail = body.get("error", body) if isinstance(body, dict) else {}
+        message = detail.get("message", "") if isinstance(detail, dict) else ""
+        if re.search(r"tokens per day|requests per day|\bTPD\b|\bRPD\b", message, re.IGNORECASE):
+            return "daily_quota_reached"
+        return "rate_limited"
+    if status in (401, 403):
+        return "model_auth_failed"
+    if isinstance(status, int) and status >= 500:
+        return "model_unavailable"
+    return "generation_failed"
 
 # Shared grounding, safety, and response-format instructions.
 # Both task-specific prompts include these rules.
@@ -105,12 +125,13 @@ The status describes evidence availability, not whether an interaction exists.
 
 
 # General questions may concern any of the indexed sections.
-GENERAL_SYSTEM_PROMPT = COMMON_RULES + """
+GENERAL_SYSTEM_PROMPT = COMMON_RULES.replace("in Spanish", "in the question's language") + """
 
 TASK: GENERAL MEDICINE-INFORMATION QUESTION
 Answer the specific question using the relevant supplied evidence.
 
 Section meanings:
+- 4.1: therapeutic indications (what the medicine is used for).
 - 4.2: dosage and administration.
 - 4.3: contraindications.
 - 4.4: warnings and precautions.
@@ -260,6 +281,50 @@ def build_messages(
     ]
 
 
+def question_fragments(question, *, nregistro, k, sections=None, allow_source_fetch=False):
+    """Search locally; optionally fill missing indications from CIMA in memory.
+
+    The shared index intentionally remains unchanged. Explicit section filters
+    and interaction/dose/warning questions retain their original search scope.
+    Network failures propagate as failed searches, never as absent evidence.
+    """
+    text = normalise_text(question)
+    indications = re.search(
+        r"\bindicaciones?\b|\bindications?\b|\bpara que (?:sirve|se usa|se utiliza)\b"
+        r"|\b(?:used|indicated) for\b|\bwhat .+ treat\b", text,
+    )
+    other_topic = re.search(
+        r"interacci|interaction|contraindic|advers|side effect|efectos secundarios"
+        r"|\bdos(?:e|es|is|age)\b|advertencia|warning", text,
+    )
+    focused = allow_source_fetch and nregistro is not None and sections is None and indications and not other_topic
+    if not focused:
+        return search_fragments(question=question, nregistro=nregistro, sections=sections, k=k)
+    fragments = search_fragments(question=question, nregistro=nregistro, sections=["4.1"], k=k)
+    if fragments:
+        return fragments
+    from src.Data.parse_cima import clean_html, fetch_json, FetchError, NotFoundError
+
+    try:
+        elements = fetch_json("docSegmentado/contenido/1",
+                              {"nregistro": nregistro, "seccion": "4.1"}, None, False)
+    except NotFoundError:
+        return []
+    if not isinstance(elements, list):
+        raise FetchError("CIMA returned an invalid indications section.")
+    seen = set()
+    for element in elements:
+        section = element.get("seccion")
+        body = clean_html(element.get("contenido") or "")
+        if (isinstance(section, str) and (section == "4.1" or section.startswith("4.1."))
+                and body and section not in seen):
+            seen.add(section)
+            fragments.append({"id": f"{nregistro}_{section}", "nregistro": nregistro,
+                              "nombre": None, "seccion": section, "titulo": element.get("titulo"),
+                              "texto": body, "source_origin": "official_cima"})
+    return fragments[:k]
+
+
 def prepare_general_search(
     question: str,
     nregistro: str | None = None,
@@ -267,6 +332,7 @@ def prepare_general_search(
     k: int = K_RESULTS,
     required_mention: str | None = None,
     system_prompt: str = GENERAL_SYSTEM_PROMPT, alternative_mentions: tuple[str, ...] = (),
+    allow_source_fetch: bool = False,
 ) -> dict:
     """Retrieve evidence and prepare a request, without calling the LLM."""
     question = question.strip()
@@ -277,11 +343,12 @@ def prepare_general_search(
             raise ValueError("The required ingredient mention cannot be empty.")
 
     # 1. Reuse our existing search function.
-    fragments = search_fragments(
+    fragments = question_fragments(
         question=question,
         nregistro=nregistro,
         sections=sections,
         k=k,
+        allow_source_fetch=allow_source_fetch,
     )
 
     # 2. For interaction searches, require an ingredient mention.
@@ -586,11 +653,7 @@ def run_prepared_request(
         except (GroqError, RuntimeError) as exc:
             result.update(
                 status="error",
-                reason=(
-                    "context_too_large"
-                    if getattr(exc, "status_code", None) == 413
-                    else "generation_failed"
-                ),
+                reason=model_error_reason(exc),
             )
             return result
 
@@ -654,9 +717,11 @@ def answer_question(
     k: int = K_RESULTS,
     *,
     generation_options: dict | None = None,
+    allow_source_fetch: bool = False,
 ) -> dict:
     """Retrieve evidence and return a checked answer to a general question."""
-    prepared = prepare_general_search(question, nregistro, sections, k)
+    prepared = prepare_general_search(question, nregistro, sections, k,
+                                      allow_source_fetch=allow_source_fetch)
     return run_prepared_request(prepared, generation_options=generation_options)
 
 
@@ -690,6 +755,7 @@ def answer_patient_question(
     *,
     k: int = K_RESULTS,
     generation_options: dict | None = None,
+    allow_source_fetch: bool = False,
 ) -> dict:
     """Answer the original question using patient data and validated evidence.
 
@@ -702,7 +768,13 @@ def answer_patient_question(
     result = {"status": "not_found", "response": None, "reason": "no_evidence"}
     fragments = {}
     for registration in dict.fromkeys(medicine_ids):
-        for fragment in search_fragments(search_question, nregistro=registration, k=k):
+        # Preserve the original notebook/offline path unless the app opts in.
+        if allow_source_fetch:
+            retrieved = question_fragments(question + " " + search_question,
+                                           nregistro=registration, k=k, allow_source_fetch=True)
+        else:
+            retrieved = search_fragments(search_question, nregistro=registration, k=k)
+        for fragment in retrieved:
             key = (fragment["nregistro"], fragment["seccion"], fragment["texto"])
             fragments[key] = fragment
     sources = [Fragment.model_validate(fragment) for fragment in fragments.values()]
@@ -739,6 +811,10 @@ on a cascade, identify it as a hypothesis and retain its qualifications.
 Do not write F IDs in the answer prose; supporting checks will be displayed.
 If evidence is insufficient, explain what cannot be answered and set status
 not_found, citations [] and finding_ids [].
+The answer field must always contain a readable explanation in the question's
+language. Never put a status code such as "not_found" in the answer field.
+For a question about interactions, distinguish checks with no usable evidence
+from documented negative findings; explain that missing evidence is inconclusive.
 """
 
     # Conservative request-size budget for patient questions.
@@ -874,7 +950,9 @@ not_found, citations [] and finding_ids [].
                 "role": "user",
                 "content": (
                     "The previous response failed validation. "
-                    "Return valid JSON using only supplied evidence."
+                    "Return valid JSON using only supplied evidence. "
+                    "The answer must be an explanatory sentence, never a status code. "
+                    "When status is not_found, explain the missing evidence or patient information."
                 ),
             })
             continue
@@ -883,11 +961,7 @@ not_found, citations [] and finding_ids [].
             return {
                 "status": "error",
                 "response": None,
-                "reason": (
-                    "context_too_large"
-                    if getattr(exc, "status_code", None) == 413
-                    else "generation_failed"
-                ),
+                "reason": model_error_reason(exc),
             }
 
         if find_forbidden_phrases(answer.answer) or any(

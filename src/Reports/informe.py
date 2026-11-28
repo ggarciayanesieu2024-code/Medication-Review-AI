@@ -189,6 +189,8 @@ class Report:
     proposed_name: str | None = None
     # Finding types that were not looked for (their sections say "Not checked").
     unchecked: set[str] = field(default_factory=set)
+    answer_summary: str | None = None
+    finding_summaries: dict[str, list[str]] = field(default_factory=dict)
 
     @property
     def title(self) -> str:
@@ -292,8 +294,10 @@ def generate_report(
 
     blocks: list[Block] = []
     add = blocks.append
+    answer_summary = None
+    finding_summaries = {}
 
-    def add_finding(finding: Finding) -> None:
+    def add_finding(finding: Finding) -> str:
         text = screened(finding.descripcion, f"{finding.tipo} description")
         add(Block("para", text) if text else Block("note", WITHHELD_TEXT))
         for citation in finding.all_citations:
@@ -302,6 +306,7 @@ def generate_report(
                       label="Source",
                       url=cima_source_url(citation.nregistro)))
             add(Block("quote", citation.literal_quote))
+        return text or WITHHELD_TEXT
 
 
     # Header
@@ -340,8 +345,8 @@ def generate_report(
         add(Block("para", question))
         add(Block("h2", "Answer"))
         if answer:
-            add_finding(Finding(tipo="informacion", descripcion=answer,
-                                citations=list(answer_citations)))
+            answer_summary = add_finding(Finding(tipo="informacion", descripcion=answer,
+                                                citations=list(answer_citations)))
         for finding in supporting_findings:
             add(Block("h3", "Supporting check"))
             add_finding(finding)
@@ -388,7 +393,7 @@ def generate_report(
         for i, finding in enumerate(items, start=1):
             if len(items) > 1:
                 add(Block("h3", f"Finding {number}.{i}"))
-            add_finding(finding)
+            finding_summaries.setdefault(tipo, []).append(add_finding(finding))
         if tipo == "interaccion" and not_found:
             add(Block("h3", "Directional evidence checks with no information found"))
             grouped = {}
@@ -407,7 +412,7 @@ def generate_report(
         add(Block("note", "The source describes no interaction under its stated conditions. "
                           "This does not establish the overall safety of the combination."))
         for finding in information:
-            add_finding(finding)
+            finding_summaries.setdefault("informacion", []).append(add_finding(finding))
 
     # Checks that did not finish (never shown as "nothing found")
     if failed:
@@ -439,6 +444,8 @@ def generate_report(
         sample=sample,
         proposed_name=proposed.nombre if proposed is not None else None,
         unchecked=unchecked,
+        answer_summary=answer_summary,
+        finding_summaries=finding_summaries,
     )
 
 

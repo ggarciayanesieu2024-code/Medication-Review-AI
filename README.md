@@ -6,6 +6,12 @@ The system flags shared active ingredients, medicines in the same ATC family, po
 
 The Streamlit interface uses the production modules in `src/`. `MAIN.ipynb` runs those same functions locally, with separate stages for inspecting inputs, retrieval, prompts, answers and evaluation. Standalone medicine questions are available through the website and notebook when live retrieval and model access are configured.
 
+The website uses the light theme and dark sidebar in `.streamlit/config.toml`; widget colours follow Streamlit's theme instead of mixing light backgrounds with dark-mode text. If an already running app keeps the old styling, restart Streamlit and reload the page. Standalone answers follow the question's language; source quotations retain their original wording.
+
+Results show a concise answer or review summary first. Collapsed sections expose the full review, source quotations and report downloads; standalone questions also offer the full retrieved source sections. Incomplete-check warnings remain visible. Counts of checks without evidence refer to directional searches, not confirmed safe medicine pairs. Model responses must explain their result instead of returning a bare status such as `not_found`. Service errors distinguish daily quota exhaustion, temporary rate limits, rejected access and service unavailability; a failed model call is not a negative interaction finding.
+
+The local snapshot does not include therapeutic-indication section 4.1. For focused indications questions in English or Spanish, the website first looks for that section locally, then fetches missing evidence from the [official CIMA API](https://cima.aemps.es/cima/resources/docs/CIMA_REST_API.pdf) in memory. This applies to standalone and patient-specific questions; it does not rewrite the corpus/index or interrupt a running notebook. Explicit section filters and other question types keep their existing retrieval scope. Network failures remain failed searches, not evidence of absence. Notebook/evaluation calls stay local unless `allow_source_fetch=True` is explicitly supplied.
+
 ## 1. Set up Python
 
 Use Python 3.11 or newer and [uv](https://docs.astral.sh/uv/getting-started/installation/). From the repository root:
@@ -49,7 +55,7 @@ Keep `.env` private. Paths and default model/retrieval settings are in `src/conf
 | `src/Rag/` | Indexing, filtered retrieval, prompts, answers and citation verification |
 | `src/Cascades/` | Ingredient duplicates, ATC-family warnings and prescribing-cascade hypotheses |
 | `src/Reports/` | Patient/finding models, report composition and HTML/PDF export |
-| `src/Evaluation/` | Batch RAG evaluator, labelled questions and source manifest |
+| `src/Evaluation/` | One evaluator, unified labelled cases and source manifest |
 | `data/raw/` / `data/processed/` | Downloaded responses / parsed nomenclator and CIMA sections |
 | `data/embeddings/` | Local Chroma index and cached E5 model |
 | `data/pacientes/` / `data/catalogo_medicamentos.json` | Synthetic patients and review scenarios / medicine selection catalogue |
@@ -76,9 +82,31 @@ Run imports, choose a prepared scenario or custom patient/question in section 1A
 
 Section 2 reuses valid local data, downloads missing medicine sections and rebuilds the index when its stored contents differ. Optional update checks report changes without refreshing existing sections. This preparation can change source coverage. For manual data preparation, the existing modules can also be run from the root: `python -m src.Data.download_nomenclator`, `python -m src.Data.parse_nomenclator`, `python -m src.Data.parse_cima --help`, and `python -m src.Rag.indice`.
 
-Section 7 calls `src/Evaluation/evaluar.py` with `evaluation_questions.json`: 15 development and 5 reserved RAG cases. It scores expected source sections and optional answer-status/interaction labels; answer correctness and citation relevance still require inspection. `data/pacientes/patient_scenarios.json` supplies 12 scenarios across 9 patients for manual workflow checks, including cascades and duplicates. `benchmark_manifest.json` records the source snapshot; the notebook does not automatically verify its hashes. Labels are source-checked drafts, and the reserved cases have already been inspected rather than kept completely blind.
+Section 7 uses `src/Evaluation/evaluar.py` and one catalogue, `evaluation_cases.json`: 24 standalone questions and 12 patient workflows (25 development and 11 reserved cases altogether). `evaluation_scope` selects all cases, standalone questions or patient workflows; the selected patient in section 1A belongs to the separate section 6 experiment.
 
-Run regression tests with `.venv\Scripts\python -m pytest -q`. Passing tests checks exercised behavior; it does not establish live retrieval quality or clinical correctness. Clear notebook outputs before sharing synthetic patient experiments.
+The primary metric evaluates the **final displayed answer or review** against `reference_answer`, `must_include` and `must_not_include`, plus supplied structured labels. Live mode uses the production functions and an optional separate LLM grading call; the grader records its explanation and each rubric decision. Errors, rejected outputs and grading failures cannot pass. Source Hit/Recall/MRR are supporting diagnostics and do not affect answer grades. Model grading against draft references is an estimate, not verified clinical accuracy. There is no manual-rating step.
+
+In section 1B, `EVALUATION_MODE="live"` enables real generation and `EVALUATION_GRADE_ANSWERS=True` adds grading. Patient workflows may make several generation calls before grading. `judge_options` optionally selects the grading model/temperature; by default it uses the configured model at temperature 0. `"stored"` replays blank-question patient reviews with no live calls or text grading. `"retrieval"` only inspects standalone sources. Unsupported cases are explicitly marked not run. A blank patient review combines rules and LLM interaction findings into the displayed report; it does not generate a separate review essay.
+
+The notebook checks source/case hashes and labelled evidence against `benchmark_manifest.json`. Four development questions reuse other cases; the reserved cases have already been inspected. Patient rubrics were migrated from existing scenario checklists and still require review. E6's source-availability wording now reflects the current corpus; patient medicine/grouping labels are unchanged. Historical saved evaluations describe their original data and metrics.
+
+Section 1A also loads its 12 patient presets from the unified catalogue. Scenario mode uses `scenario_id`; custom mode uses `custom_patient_file` and its question/context. The website's generation flow and the original patient files are unchanged.
+
+The same evaluator can be run from the terminal:
+
+```powershell
+# Offline patient replay; --split all includes the reserved E3 case.
+.venv\Scripts\python -m src.Evaluation.evaluar --mode stored --scope patients --split all --only E3
+
+# Live generation and automatic final-answer grading (makes model calls).
+.venv\Scripts\python -m src.Evaluation.evaluar --mode live --scope all --split development
+```
+
+Use `--no-grade` to generate without grading, `--only D01` or `--only P-E3` to select a case, and `--output <path>` to save the complete results. No report file is written unless requested. The default CLI mode is retrieval only; `--help` lists the options. `docs/resultados_antes.json` remains the historical patient-evaluation baseline.
+
+Run regression tests with `.venv\Scripts\python -m pytest -q`. Passing tests checks exercised behavior; it does not establish live answer quality or clinical correctness. Clear notebook outputs before sharing patient experiments.
+
+Generate missing stored interaction answers explicitly with `python -m src.Rag.guardar_interacciones`; this command can make live model calls. The single cache is `data/interacciones_guardadas.json`. Its `answers` list is used by the app; older differing records from the former root cache are retained under `historical_cache` for reference and do not count as current coverage.
 
 ## Libraries
 

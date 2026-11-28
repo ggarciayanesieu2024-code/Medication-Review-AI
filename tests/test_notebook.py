@@ -1,6 +1,9 @@
-﻿"""Check selected notebook parameters propagate without changing project defaults."""
+"""Check selected notebook parameters propagate without changing project defaults."""
 
 from unittest.mock import Mock
+import json
+
+from src.config import PROJECT_ROOT
 
 from src import llm, main
 from src.config import PATIENTS_DIR
@@ -91,3 +94,15 @@ def test_generation_options_reach_client_without_mutating_defaults(monkeypatch):
     assert create.call_args.kwargs["model"] == before[0]
     assert create.call_args.kwargs["temperature"] == before[1]
     assert (llm.GROQ_MODEL, llm.TEMPERATURE) == before
+
+
+def test_notebook_uses_unified_final_answer_evaluation_without_manual_rating():
+    notebook = json.loads((PROJECT_ROOT / "MAIN.ipynb").read_text(encoding="utf-8"))
+    source = "\n".join("".join(cell["source"]) for cell in notebook["cells"])
+    assert "answer_reviews" not in source
+    assert "grade_answers=EVALUATION_GRADE_ANSWERS" in source
+    assert 'EVALUATION_MODE = "live"' in source
+    assert "EVALUATION_GRADE_ANSWERS = True" in source
+    assert "evaluation_cases.json" in source
+    assert "evaluation_questions.json" not in source
+    assert "patient_scenarios.json" not in source

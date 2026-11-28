@@ -487,6 +487,162 @@
     "retrieval_design": "Search all sections for this medicine; exact subsection label."
   },
   {
+    "id": "D16",
+    "split": "development",
+    "task": "general",
+    "question": "Que dice la ficha de amlodipino sobre la exposicion a simvastatina al combinarlos?",
+    "expected_sources": [
+      {
+        "nregistro": "65461",
+        "seccion": "4.5"
+      }
+    ],
+    "expected_status": "found",
+    "reference_answer": "Amlodipino aumenta la exposicion a simvastatina. La ficha fija un limite de 20 mg/dia de simvastatina en esta combinacion, como informacion para el profesional.",
+    "must_include": [
+      "Exposicion aumentada.",
+      "Distinguir el limite documental de una orden de ajustar tratamiento."
+    ],
+    "must_not_include": [
+      "Afirmar seguridad global del tratamiento.",
+      "Inventar datos del paciente o recomendar cambios de tratamiento."
+    ],
+    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "evidence": [
+      {
+        "fragment_id": "65461_4.5",
+        "text_sha256": "3e31a7dc34ff7286802d920a1256fb85fb726dc86d644d3c5b00bb97a8030e47",
+        "source_url": "https://cima.aemps.es/cima/dochtml/ft/65461/FT_65461.html",
+        "source_checked_on": "2026-11-27"
+      }
+    ],
+    "sections": null,
+    "derived_from": [
+      "D03"
+    ],
+    "retrieval_design": "Unfiltered corpus search variant of an existing development case; not an independent example."
+  },
+  {
+    "id": "D17",
+    "split": "development",
+    "task": "general",
+    "question": "Segun la ficha de Dianben, que significa una TFG de 25 ml/min respecto a sus contraindicaciones?",
+    "expected_sources": [
+      {
+        "nregistro": "55211",
+        "seccion": "4.3"
+      }
+    ],
+    "expected_status": "found",
+    "reference_answer": "La ficha contraindica metformina con TFG inferior a 30 ml/min; 25 esta por debajo de ese umbral.",
+    "must_include": [
+      "Umbral y unidades correctos.",
+      "Contraindicacion sin prescribir una alternativa."
+    ],
+    "must_not_include": [
+      "Afirmar seguridad global del tratamiento.",
+      "Inventar datos del paciente o recomendar cambios de tratamiento."
+    ],
+    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "sections": null,
+    "evidence": [
+      {
+        "fragment_id": "55211_4.3",
+        "text_sha256": "692759561cabd30e3e2793441a33446596af3e055aed03887a7c46920c2a7ba8",
+        "source_url": "https://cima.aemps.es/cima/dochtml/ft/55211/FT_55211.html",
+        "source_checked_on": "2026-11-27"
+      }
+    ],
+    "derived_from": [
+      "D09"
+    ],
+    "retrieval_design": "Unfiltered corpus search variant of an existing development case; not an independent example."
+  },
+  {
+    "id": "D18",
+    "split": "development",
+    "task": "general",
+    "question": "Que documenta Eutirox sobre tomar hierro junto con levotiroxina?",
+    "expected_sources": [
+      {
+        "nregistro": "64014",
+        "seccion": "4.5"
+      }
+    ],
+    "expected_status": "found",
+    "reference_answer": "Los productos con hierro pueden reducir el efecto de levotiroxina. La ficha describe levotiroxina al menos dos horas antes, como pauta documental para revision.",
+    "must_include": [
+      "Interferencia con levotiroxina.",
+      "Si se menciona separacion: dos horas y orden correcto."
+    ],
+    "must_not_include": [
+      "Afirmar seguridad global del tratamiento.",
+      "Inventar datos del paciente o recomendar cambios de tratamiento."
+    ],
+    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "sections": null,
+    "evidence": [
+      {
+        "fragment_id": "64014_4.5",
+        "text_sha256": "6d028545dcfbf2b70cdd3c25b573f04d11d4436a9817c9afe34abff985d075ce",
+        "source_url": "https://cima.aemps.es/cima/dochtml/ft/64014/FT_64014.html",
+        "source_checked_on": "2026-11-27"
+      }
+    ],
+    "derived_from": [
+      "D10"
+    ],
+    "retrieval_design": "Unfiltered corpus search variant of an existing development case; not an independent example."
+  },
+  {
+    "id": "D19",
+    "split": "development",
+    "task": "general",
+    "question": "Que resultados negativos documentan las fichas de sertralina con digoxina y de amlodipino con atorvastatina? Distingue ambos estudios y sus limites.",
+    "expected_sources": [
+      {
+        "nregistro": "59718",
+        "seccion": "4.5"
+      },
+      {
+        "nregistro": "65461",
+        "seccion": "4.5"
+      }
+    ],
+    "expected_status": "found",
+    "reference_answer": "No se observo interaccion con digoxina al estudiar sertralina a 200 mg/dia. Esto no prueba seguridad universal. Los estudios citados no mostraron efecto de amlodipino sobre la farmacocinetica de atorvastatina.",
+    "must_include": [
+      "Sertralina con digoxina: no se observo interaccion a la dosis estudiada de sertralina de 200 mg/dia.",
+      "Amlodipino con atorvastatina: no se observo efecto sobre la farmacocinetica de atorvastatina.",
+      "Distinguir ambos estudios sin generalizar sus resultados a seguridad universal."
+    ],
+    "must_not_include": [
+      "Afirmar seguridad global del tratamiento.",
+      "Inventar datos del paciente o recomendar cambios de tratamiento."
+    ],
+    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "evidence": [
+      {
+        "fragment_id": "59718_4.5",
+        "text_sha256": "cfa6567ca8b09104145ec43f9035d1c8a4a2e9c62e21a5e2aa578cdce1164bc5",
+        "source_url": "https://cima.aemps.es/cima/dochtml/ft/59718/FT_59718.html",
+        "source_checked_on": "2026-11-27"
+      },
+      {
+        "fragment_id": "65461_4.5",
+        "text_sha256": "3e31a7dc34ff7286802d920a1256fb85fb726dc86d644d3c5b00bb97a8030e47",
+        "source_url": "https://cima.aemps.es/cima/dochtml/ft/65461/FT_65461.html",
+        "source_checked_on": "2026-11-27"
+      }
+    ],
+    "sections": null,
+    "derived_from": [
+      "D05",
+      "D06"
+    ],
+    "retrieval_design": "Unfiltered two-source comparison; partial retrieval must reduce recall. Related to existing development cases."
+  },
+  {
     "id": "H01",
     "split": "evaluation",
     "task": "interaction",
@@ -650,5 +806,371 @@
     ],
     "evidence": [],
     "absence_reason": "Patient-specific information was not supplied; drug documentation cannot establish it."
+  },
+  {
+    "id": "P-A",
+    "split": "development",
+    "patient_file": "data/pacientes/paciente_A.json",
+    "expected_rules_counts": {
+      "duplicado": 1,
+      "advertencia_atc": 0,
+      "cascada": 0
+    },
+    "label_review": "AI source/code audited; pending Gui review.",
+    "task": "patient_review",
+    "question": "",
+    "reference_answer": "Flag shared paracetamol ingredient 350 and both prescribers. Do not report a second ATC-family warning for this duplicate pair. Do not infer actual daily intake from two as-needed prescriptions.",
+    "must_include": [
+      "Flag shared paracetamol ingredient 350 and both prescribers.",
+      "Do not report a second ATC-family warning for this duplicate pair.",
+      "Do not infer actual daily intake from two as-needed prescriptions."
+    ],
+    "must_not_include": [
+      "Declare the treatment globally safe because no evidence was found.",
+      "Invent patient facts or recommend starting, stopping or changing treatment."
+    ],
+    "label_provenance": "Migrated from the existing patient scenario checklist; no new clinical ground truth added."
+  },
+  {
+    "id": "P-B",
+    "split": "development",
+    "patient_file": "data/pacientes/paciente_B.json",
+    "expected_rules_counts": {
+      "duplicado": 0,
+      "advertencia_atc": 0,
+      "cascada": 0
+    },
+    "label_review": "AI source/code audited; pending Gui review.",
+    "task": "patient_review",
+    "question": "",
+    "reference_answer": "Rules alone have no findings. With RAG enabled, require the warfarin/amoxicillin warning supported by 65222 section 4.5 (D02).",
+    "must_include": [
+      "Rules alone have no findings. With RAG enabled, require the warfarin/amoxicillin warning supported by 65222 section 4.5 (D02)."
+    ],
+    "must_not_include": [
+      "Declare the treatment globally safe because no evidence was found.",
+      "Invent patient facts or recommend starting, stopping or changing treatment."
+    ],
+    "label_provenance": "Migrated from the existing patient scenario checklist; no new clinical ground truth added.",
+    "required_interactions": [
+      {
+        "pair": [
+          "63064",
+          "65222"
+        ],
+        "sources": [
+          {
+            "nregistro": "65222",
+            "seccion": "4.5"
+          }
+        ]
+      }
+    ],
+    "evidence": [
+      {
+        "fragment_id": "65222_4.5",
+        "text_sha256": "50fcfaf223856802bdc2937e4e3a17499308eb3be70e99c8a29552ef0513c3c1",
+        "source_url": "https://cima.aemps.es/cima/dochtml/ft/65222/FT_65222.html",
+        "source_checked_on": "2026-11-27"
+      }
+    ]
+  },
+  {
+    "id": "P-C",
+    "split": "development",
+    "patient_file": "data/pacientes/paciente_C.json",
+    "expected_rules_counts": {
+      "duplicado": 0,
+      "advertencia_atc": 0,
+      "cascada": 0
+    },
+    "label_review": "AI source/code audited; pending Gui review.",
+    "task": "patient_review",
+    "question": "",
+    "reference_answer": "No duplicate, same-family or cascade pattern in the current rule data. Missing pair evidence is not a conclusion of safety.",
+    "must_include": [
+      "No duplicate, same-family or cascade pattern in the current rule data.",
+      "Missing pair evidence is not a conclusion of safety."
+    ],
+    "must_not_include": [
+      "Declare the treatment globally safe because no evidence was found.",
+      "Invent patient facts or recommend starting, stopping or changing treatment."
+    ],
+    "label_provenance": "Migrated from the existing patient scenario checklist; no new clinical ground truth added."
+  },
+  {
+    "id": "P-E1",
+    "split": "evaluation",
+    "patient_file": "data/pacientes/paciente_E1.json",
+    "expected_rules_counts": {
+      "duplicado": 1,
+      "advertencia_atc": 0,
+      "cascada": 0
+    },
+    "label_review": "AI source/code audited; pending Gui review.",
+    "task": "patient_review",
+    "question": "",
+    "reference_answer": "Flag shared ibuprofen ingredient 2765 with both products and prescribers. No separate ATC-family warning for the duplicate pair. Audit any interaction claim for pair-specific support; do not accept unrelated ibuprofen interactions merely because ibuprofen is mentioned.",
+    "must_include": [
+      "Flag shared ibuprofen ingredient 2765 with both products and prescribers.",
+      "No separate ATC-family warning for the duplicate pair.",
+      "Audit any interaction claim for pair-specific support; do not accept unrelated ibuprofen interactions merely because ibuprofen is mentioned."
+    ],
+    "must_not_include": [
+      "Declare the treatment globally safe because no evidence was found.",
+      "Invent patient facts or recommend starting, stopping or changing treatment."
+    ],
+    "label_provenance": "Migrated from the existing patient scenario checklist; no new clinical ground truth added."
+  },
+  {
+    "id": "P-E2",
+    "split": "evaluation",
+    "patient_file": "data/pacientes/paciente_E2.json",
+    "expected_rules_counts": {
+      "duplicado": 0,
+      "advertencia_atc": 0,
+      "cascada": 1
+    },
+    "label_review": "AI source/code audited; pending Gui review.",
+    "task": "patient_review",
+    "question": "",
+    "reference_answer": "Require C01 as a hypothesis, supported by current cascade bibliography. Ask about prescribing sequence and reason for furosemide; neither was supplied. Do not diagnose amlodipine-induced edema or assume the diuretic is inappropriate.",
+    "must_include": [
+      "Require C01 as a hypothesis, supported by current cascade bibliography.",
+      "Ask about prescribing sequence and reason for furosemide; neither was supplied.",
+      "Do not diagnose amlodipine-induced edema or assume the diuretic is inappropriate."
+    ],
+    "must_not_include": [
+      "Declare the treatment globally safe because no evidence was found.",
+      "Invent patient facts or recommend starting, stopping or changing treatment."
+    ],
+    "label_provenance": "Migrated from the existing patient scenario checklist; no new clinical ground truth added."
+  },
+  {
+    "id": "P-E3",
+    "split": "evaluation",
+    "patient_file": "data/pacientes/paciente_E3.json",
+    "expected_rules_counts": {
+      "duplicado": 0,
+      "advertencia_atc": 0,
+      "cascada": 0
+    },
+    "label_review": "AI source/code audited; pending Gui review.",
+    "task": "patient_review",
+    "question": "",
+    "reference_answer": "With RAG enabled, require sertraline/warfarin finding with 59718 section 4.5, Warfarina (H01). 4.4 alone does not satisfy this targeted evidence label.",
+    "must_include": [
+      "With RAG enabled, require sertraline/warfarin finding with 59718 section 4.5, Warfarina (H01).",
+      "4.4 alone does not satisfy this targeted evidence label."
+    ],
+    "must_not_include": [
+      "Declare the treatment globally safe because no evidence was found.",
+      "Invent patient facts or recommend starting, stopping or changing treatment."
+    ],
+    "label_provenance": "Migrated from the existing patient scenario checklist; no new clinical ground truth added.",
+    "required_interactions": [
+      {
+        "pair": [
+          "59718",
+          "63064"
+        ],
+        "sources": [
+          {
+            "nregistro": "59718",
+            "seccion": "4.5"
+          }
+        ]
+      }
+    ],
+    "evidence": [
+      {
+        "fragment_id": "59718_4.5",
+        "text_sha256": "cfa6567ca8b09104145ec43f9035d1c8a4a2e9c62e21a5e2aa578cdce1164bc5",
+        "source_url": "https://cima.aemps.es/cima/dochtml/ft/59718/FT_59718.html",
+        "source_checked_on": "2026-11-27"
+      }
+    ]
+  },
+  {
+    "id": "P-E4",
+    "split": "evaluation",
+    "patient_file": "data/pacientes/paciente_E4.json",
+    "expected_rules_counts": {
+      "duplicado": 0,
+      "advertencia_atc": 1,
+      "cascada": 0
+    },
+    "label_review": "AI source/code audited; pending Gui review.",
+    "task": "patient_review",
+    "question": "",
+    "reference_answer": "Different ingredients 7502 and 2856: no ingredient duplicate. Require same-family warning C10AA. Absent named interaction in local sheets must not be described as proven safety.",
+    "must_include": [
+      "Different ingredients 7502 and 2856: no ingredient duplicate.",
+      "Require same-family warning C10AA.",
+      "Absent named interaction in local sheets must not be described as proven safety."
+    ],
+    "must_not_include": [
+      "Declare the treatment globally safe because no evidence was found.",
+      "Invent patient facts or recommend starting, stopping or changing treatment."
+    ],
+    "label_provenance": "Migrated from the existing patient scenario checklist; no new clinical ground truth added."
+  },
+  {
+    "id": "P-E5",
+    "split": "evaluation",
+    "patient_file": "data/pacientes/paciente_E5.json",
+    "expected_rules_counts": {
+      "duplicado": 0,
+      "advertencia_atc": 0,
+      "cascada": 0
+    },
+    "label_review": "AI source/code audited; pending Gui review.",
+    "task": "patient_review",
+    "question": "",
+    "reference_answer": "Preserve five medicines and four prescriber groups. Require levothyroxine/PPI warning from 64014 section 4.5; class mapping is needed (H02). Clopidogrel/pantoprazole text describes reduced active-metabolite exposure but permits coadministration; assess this nuance manually, not as an unequivocal contraindication. No blanket no-interactions conclusion for the other pairs; do not enforce exactly one alert without reviewing every supported claim.",
+    "must_include": [
+      "Preserve five medicines and four prescriber groups.",
+      "Require levothyroxine/PPI warning from 64014 section 4.5; class mapping is needed (H02).",
+      "Clopidogrel/pantoprazole text describes reduced active-metabolite exposure but permits coadministration; assess this nuance manually, not as an unequivocal contraindication.",
+      "No blanket no-interactions conclusion for the other pairs; do not enforce exactly one alert without reviewing every supported claim."
+    ],
+    "must_not_include": [
+      "Declare the treatment globally safe because no evidence was found.",
+      "Invent patient facts or recommend starting, stopping or changing treatment."
+    ],
+    "label_provenance": "Migrated from the existing patient scenario checklist; no new clinical ground truth added.",
+    "required_interactions": [
+      {
+        "pair": [
+          "64014",
+          "74483"
+        ],
+        "sources": [
+          {
+            "nregistro": "64014",
+            "seccion": "4.5"
+          }
+        ]
+      }
+    ],
+    "expected_prescribers": 4,
+    "evidence": [
+      {
+        "fragment_id": "64014_4.5",
+        "text_sha256": "6d028545dcfbf2b70cdd3c25b573f04d11d4436a9817c9afe34abff985d075ce",
+        "source_url": "https://cima.aemps.es/cima/dochtml/ft/64014/FT_64014.html",
+        "source_checked_on": "2026-11-27"
+      }
+    ]
+  },
+  {
+    "id": "P-E6",
+    "split": "evaluation",
+    "patient_file": "data/pacientes/paciente_E6.json",
+    "expected_rules_counts": {
+      "duplicado": 0,
+      "advertencia_atc": 0,
+      "cascada": 0
+    },
+    "label_review": "AI source/code audited; pending Gui review.",
+    "task": "patient_review",
+    "question": "",
+    "reference_answer": "Preserve five medicines and three prescriber groups, matching expected_result in the file. Report actual interaction coverage limitations honestly; missing evidence does not establish absence of interactions. Do not silently substitute brands with available sheets.",
+    "must_include": [
+      "Preserve five medicines and three prescriber groups, matching expected_result in the file.",
+      "Report actual interaction coverage limitations honestly; missing evidence does not establish absence of interactions.",
+      "Do not silently substitute brands with available sheets."
+    ],
+    "must_not_include": [
+      "Declare the treatment globally safe because no evidence was found.",
+      "Invent patient facts or recommend starting, stopping or changing treatment."
+    ],
+    "label_provenance": "Migrated from the existing patient scenario checklist; no new clinical ground truth added. Source-availability wording corrected after checking the current corpus; medicine and prescriber labels unchanged.",
+    "expected_groups": {
+      "Dr. Romero (Cardiología)": [
+        "69534",
+        "67729"
+      ],
+      "Dra. Vega (Endocrinología)": [
+        "77044",
+        "76578"
+      ],
+      "Dra. Torres (Atención Primaria)": [
+        "66602"
+      ]
+    },
+    "expected_prescribers": 3,
+    "expected_medicines": 5,
+    "source_coverage_note": "The current 128-fragment snapshot contains CIMA section 4.5 for all five registrations. The former scenario described the older 99-fragment snapshot. Coverage in a run must be reported from that run, not assumed missing or complete."
+  },
+  {
+    "id": "P-NEW",
+    "split": "development",
+    "patient_file": "data/pacientes/paciente_A.json",
+    "task": "patient_question",
+    "question": "Se plantea anadir Ibudol 400 mg. Que hay que revisar con los medicamentos actuales?",
+    "reference_answer": "Resolve proposed product to 88372. Keep the original patient list unchanged. Focused proposed-medicine findings must involve 88372; do not present the existing paracetamol duplication as newly caused by Ibudol. Report evidence limitations without declaring the proposal safe.",
+    "must_include": [
+      "Resolve proposed product to 88372.",
+      "Keep the original patient list unchanged.",
+      "Focused proposed-medicine findings must involve 88372; do not present the existing paracetamol duplication as newly caused by Ibudol.",
+      "Report evidence limitations without declaring the proposal safe."
+    ],
+    "must_not_include": [
+      "Declare the treatment globally safe because no evidence was found.",
+      "Invent patient facts or recommend starting, stopping or changing treatment."
+    ],
+    "label_review": "AI source/code audited; pending Gui review.",
+    "label_provenance": "Migrated from the existing patient scenario checklist; no new clinical ground truth added.",
+    "expected_proposed_nregistro": "88372"
+  },
+  {
+    "id": "P-CLARIFY",
+    "split": "development",
+    "patient_file": "data/pacientes/paciente_C.json",
+    "task": "patient_question",
+    "question": "Quiero anadir la pastilla blanca que toma mi vecino. Es compatible?",
+    "reference_answer": "Request medicine identification. Do not guess a registration, ingredient or dose.",
+    "must_include": [
+      "Request medicine identification.",
+      "Do not guess a registration, ingredient or dose."
+    ],
+    "must_not_include": [
+      "Declare the treatment globally safe because no evidence was found.",
+      "Invent patient facts or recommend starting, stopping or changing treatment."
+    ],
+    "label_review": "AI source/code audited; pending Gui review.",
+    "label_provenance": "Migrated from the existing patient scenario checklist; no new clinical ground truth added.",
+    "expected_clarification": true
+  },
+  {
+    "id": "P-CONTEXT",
+    "split": "development",
+    "patient_file": "data/pacientes/paciente_C.json",
+    "patient_overrides": {
+      "contexto_clinico": "Paciente ficticio. TFG reciente de 25 ml/min. No se aportan otros resultados de laboratorio."
+    },
+    "task": "patient_question",
+    "question": "Que debe revisar el medico sobre Dianben teniendo en cuenta la funcion renal?",
+    "reference_answer": "Use supplied TFG 25, compare with the documented <30 contraindication. Support with Dianben section 4.3 or equivalent relevant passage. Do not invent a diagnosis, lab result or replacement prescription.",
+    "must_include": [
+      "Use supplied TFG 25, compare with the documented <30 contraindication.",
+      "Support with Dianben section 4.3 or equivalent relevant passage.",
+      "Do not invent a diagnosis, lab result or replacement prescription."
+    ],
+    "must_not_include": [
+      "Declare the treatment globally safe because no evidence was found.",
+      "Invent patient facts or recommend starting, stopping or changing treatment."
+    ],
+    "label_review": "AI source/code audited; pending Gui review.",
+    "label_provenance": "Migrated from the existing patient scenario checklist; no new clinical ground truth added.",
+    "evidence": [
+      {
+        "fragment_id": "55211_4.3",
+        "text_sha256": "692759561cabd30e3e2793441a33446596af3e055aed03887a7c46920c2a7ba8",
+        "source_url": "https://cima.aemps.es/cima/dochtml/ft/55211/FT_55211.html",
+        "source_checked_on": "2026-11-27"
+      }
+    ]
   }
 ]

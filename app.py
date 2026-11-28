@@ -26,7 +26,7 @@ import streamlit as st
 from pydantic import ValidationError
 
 from src.config import PATIENTS_DIR, PROJECT_ROOT
-from src.Reports.informe import generate_report, save_report
+from src.Reports.informe import generate_report, render_markdown, save_report
 from src.Reports.informe import Medication, Patient
 from src.Reports.informe import cima_source_url
 from src.main import (
@@ -36,6 +36,7 @@ from src.main import (
     load_stored_answers,
     model_status,
     planned_questions,
+    REASON_TEXT,
     review_request,
     rules_status,
     stored_review,
@@ -55,7 +56,7 @@ TYPE_LABELS = {
 
 def load_patients() -> tuple[list[tuple[Patient, str]], list[str]]:
     """Read Lucía's patient files and the demo patients, validated with Patient."""
-    files = [(path, "patients") for path in sorted(path for path in PATIENTS_DIR.glob("*.json") if path.name != "patient_scenarios.json")]
+    files = [(path, "patients") for path in sorted(PATIENTS_DIR.glob("*.json"))]
     if DEMO_PATIENTS_FILE.exists():
         files.append((DEMO_PATIENTS_FILE, "demo"))
 
@@ -95,26 +96,66 @@ def show_counts(report, labels: list[tuple[str, str]]) -> None:
 
 
 def show_report(report, files: dict, key: str) -> None:
-    """Downloads plus the report itself, for either tab."""
+    """A screened summary first; full review, evidence and downloads on demand."""
+    if not hasattr(report, "finding_summaries"):
+        st.info("This saved result uses the previous report format. Run the review again to refresh its summary.")
+        with st.expander("Show full answer and review", expanded=False):
+            st.markdown(report.markdown)
+        return
     if report.safety_flags:
         st.warning(
             f"{len(report.safety_flags)} generated text(s) were withheld because they "
             "contained treatment-change wording."
         )
-    pdf_name, pdf_bytes = files["pdf"]
-    html_name, html_bytes = files["html"]
-    st.markdown("**Download the report**")
-    d1, d2, d3 = st.columns([1, 1, 2])
-    d1.download_button("PDF", data=pdf_bytes, file_name=pdf_name,
-                       mime="application/pdf", key=f"{key}_pdf")
-    d2.download_button("Web page", data=html_bytes, file_name=html_name,
-                       mime="text/html", key=f"{key}_html")
-    d3.caption(
-        "PDF opens in Preview or any PDF reader. The web page opens in your browser "
-        "and can be printed. Both are also saved in `output/`."
-    )
-    st.divider()
-    st.markdown(report.markdown)
+    st.markdown("### Answer" if report.answer_summary else "### Review summary")
+    if report.proposed_name:
+        st.caption(f"Patient {report.patient_id} · Proposed medicine: {report.proposed_name}. "
+                   "This check concerns the proposed medicine; existing concerns require a full review.")
+    else:
+        st.caption(f"Patient {report.patient_id}")
+    if report.sample:
+        st.warning("Sample findings - this is not a live review.")
+    if report.answer_summary:
+        st.write(report.answer_summary)
+    else:
+        labels = {**TYPE_LABELS, "informacion": "Documented information"}
+        summaries = [(labels[kind], text) for kind, texts in report.finding_summaries.items()
+                     for text in dict.fromkeys(texts)]
+        if summaries:
+            for label, text in summaries:
+                st.write(f"{label}: {text}")
+        else:
+            st.write("No alerts were generated from the available checks. This does not establish safety.")
+    if report.unchecked or report.counts["could_not_check"]:
+        st.warning("This review is incomplete: some checks were unavailable or did not finish. "
+                   "Expand the full review for details.")
+    if report.counts["checked_without_evidence"]:
+        st.caption(f"{report.counts['checked_without_evidence']} directional checks returned no usable evidence. "
+                   "These are checks, not confirmed safe medicine pairs. Repeated searches may reuse results.")
+    with st.expander("Show full answer and review", expanded=False):
+        st.markdown(report.markdown)
+    with st.expander("Show all sources and quotations", expanded=False):
+        source_blocks, seen = [], set()
+        for i, block in enumerate(report.blocks[:-1]):
+            if block.kind == "source" and report.blocks[i + 1].kind == "quote":
+                quote = report.blocks[i + 1]
+                identity = (block.url, block.text, quote.text)
+                if identity not in seen:
+                    seen.add(identity)
+                    source_blocks.extend([block, quote])
+        if source_blocks:
+            st.markdown(render_markdown(source_blocks))
+        else:
+            st.caption("No CIMA quotations were returned. Rule-based findings and their references "
+                       "are available in the full review.")
+    with st.expander("Download the full report", expanded=False):
+        pdf_name, pdf_bytes = files["pdf"]
+        html_name, html_bytes = files["html"]
+        d1, d2 = st.columns(2)
+        d1.download_button("PDF", data=pdf_bytes, file_name=pdf_name,
+                           mime="application/pdf", key=f"{key}_pdf")
+        d2.download_button("Web page", data=html_bytes, file_name=html_name,
+                           mime="text/html", key=f"{key}_html")
 
 
 def what_runs(rules_ready: bool, interactions: str) -> str:
@@ -149,23 +190,6 @@ st.markdown("""
         padding-bottom: 3rem;
     }
 
-    [data-testid="stAppViewContainer"] {
-        background: #f3f6fa;
-        color: #172f43;
-    }
-
-    [data-testid="stSidebar"] {
-        background: #102b40;
-    }
-
-    [data-testid="stSidebar"] p,
-    [data-testid="stSidebar"] label,
-    [data-testid="stSidebar"] h1,
-    [data-testid="stSidebar"] h2,
-    [data-testid="stSidebar"] h3 {
-        color: #e2edf5;
-    }
-
     [data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
         color: #a8bfce;
     }
@@ -193,11 +217,6 @@ st.markdown("""
 
     button[kind="primary"]:hover {
         background: #115e59 !important;
-    }
-
-    [data-testid="stExpander"] {
-        background: white;
-        border-radius: 10px;
     }
 
     h1, h2, h3 {
@@ -251,16 +270,6 @@ st.markdown("""
         padding-top: 4rem;
     }
 
-    [data-testid="stSidebar"] [data-testid="stAlert"] p {
-        color: #134e4a !important;
-    }
-
-    [data-testid="stSidebar"] [data-testid="stFileUploader"] p,
-    [data-testid="stSidebar"] [data-testid="stFileUploader"] button p,
-    [data-testid="stSidebar"] [data-testid="stFileUploader"] button span {
-        color: #334155 !important;
-    }
-
     [data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
         color: #b6cad9 !important;
     }
@@ -271,14 +280,6 @@ st.markdown("""
 
     [data-baseweb="tab"][aria-selected="true"] {
         color: #0f766e !important;
-    }
-
-    [data-testid="stHeader"] {
-        background: #f3f6fa;
-    }
-
-    [data-testid="stTextArea"] textarea {
-        background: #ffffff;
     }
 
     [data-testid="stMetricLabel"] {
@@ -380,6 +381,7 @@ if workflow == "Standalone medicine question":
                 result = answer_question(
                     question,
                     nregistro=registration,
+                    allow_source_fetch=True,
                 )
 
             st.session_state["standalone_result"] = {
@@ -389,7 +391,8 @@ if workflow == "Standalone medicine question":
 
         except Exception:
             st.error(
-                "The evidence search could not be completed."
+                "The evidence search could not be completed. "
+                "Check the CIMA connection and model availability, then try again."
             )
 
     if registration:
@@ -413,24 +416,21 @@ if workflow == "Standalone medicine question":
             )
 
         if result["status"] == "found":
-            st.success("Source quotations verified against CIMA")
+            st.success("Source quotations verified against the supplied CIMA text")
             st.markdown("### Answer")
             st.write(response.get("description", ""))
 
-            st.markdown("### Supporting evidence")
-
-            for i, citation in enumerate(
-                response.get("citations", []), 1
-            ):
-                with st.expander(
-                    f"Source {i} - CIMA section "
-                    f"{citation['seccion']}",
-                    expanded=True,
-                ):
+            with st.expander("Show all sources and quotations", expanded=False):
+                for citation in response.get("citations", []):
+                    st.markdown(f"**CIMA section {citation['seccion']}**")
                     st.write(citation["literal_quote"])
                     st.caption(
                         f"Registration: {citation['nregistro']}"
                     )
+            with st.expander("Show full source sections", expanded=False):
+                for fragment in result.get("fragments", []):
+                    st.markdown(f"**Section {fragment['seccion']} · {fragment['nregistro']}**")
+                    st.write(fragment["texto"])
 
         elif result["status"] == "not_found":
             st.warning(
@@ -445,8 +445,8 @@ if workflow == "Standalone medicine question":
 
         else:
             st.error(
-                f"No verified answer was available. "
-                f"Reason: {result.get('reason')}"
+                "No verified answer was available: "
+                + REASON_TEXT.get(result.get("reason"), "the evidence check could not be completed") + "."
             )
 
     st.divider()
@@ -601,6 +601,7 @@ with tab_review:
                     patient, catalogue, question, rule_data=rule_data,
                     use_model=model_ready if question else use_model,
                     review=None if question else review_fn,
+                    allow_source_fetch=True,
                     progress=update,
                 )
                 if request.clarification:
@@ -728,7 +729,7 @@ with tab_check:
         show_counts(checked_result["report"], [
             ("duplicado", "Same ingredient"),
             ("interaccion", "Interactions found"),
-            ("checked_without_evidence", "No evidence found"),
+        ("checked_without_evidence", "Checks without evidence"),
             ("could_not_check", "Could not check"),
         ])
         show_report(checked_result["report"], checked_result["files"], key="check")

@@ -97,6 +97,38 @@ def test_question_without_model_explains_how_to_run_the_standard_review(patient,
     assert result.answer is None
 
 
+def test_app_source_fetch_option_reaches_patient_answer_only(patient, catalogue, no_evidence, monkeypatch):
+    monkeypatch.setattr(llm, "llm_prepare_question", Mock(return_value=llm.QuestionPlan(
+        intent="medicine_question", search_question="Indicaciones del paracetamol", medicine_ids=["68339"],
+    )))
+    answer = Mock(return_value={"status": "not_found", "reason": "no_evidence", "response": None})
+    monkeypatch.setattr(rag, "answer_patient_question", answer)
+    main.review_request(patient, catalogue, "What is it used for?", use_model=True,
+                        review=no_evidence, allow_source_fetch=True)
+    assert answer.call_args.kwargs["allow_source_fetch"] is True
+    no_evidence.assert_not_called()  # A one-medicine patient has no medicine pairs.
+
+
+def test_patient_indications_use_fetched_evidence_in_the_checked_answer(monkeypatch):
+    from src.Data import parse_cima
+
+    monkeypatch.setattr(rag, "search_fragments", Mock(return_value=[]))
+    text = "The supplied technical sheet describes the documented indications of this medicine."
+    fetch = Mock(return_value=[{"seccion": "4.1", "contenido": f"<p>{text}</p>"}])
+    monkeypatch.setattr(parse_cima, "fetch_json", fetch)
+    generate = Mock(return_value=llm.PatientQuestionAnswer(
+        status="found", answer="The source documents the indications.",
+        citations=[{"nregistro": "68339", "seccion": "4.1", "literal_quote": text}],
+    ))
+    monkeypatch.setattr(llm, "llm_answer_patient_question", generate)
+    result = rag.answer_patient_question("What is it used for?", "Indicaciones terapeuticas", {},
+                                         ["68339"], [], [], allow_source_fetch=True)
+    assert result["status"] == "found"
+    context = json.loads(generate.call_args.args[0][1]["content"])
+    assert context["fragments"][0]["seccion"] == "4.1"
+    fetch.assert_called_once()
+
+
 def test_general_question_preserves_the_question_and_restricts_search(patient, catalogue, no_evidence, monkeypatch):
     monkeypatch.setattr(llm, "llm_prepare_question", Mock(return_value=llm.QuestionPlan(
         intent="medicine_question", search_question="Advertencias del paracetamol", medicine_ids=["68339"],
@@ -170,6 +202,17 @@ def test_no_question_evidence_skips_generation(patient, question_sources):
     result = rag.answer_patient_question("Question", "Consulta", patient.model_dump(), ["68339"], [], [])
     assert result["status"] == "not_found"
     generate.assert_not_called()
+
+
+def test_invalid_status_only_answer_gets_an_explanatory_retry(patient, question_sources):
+    _, generate, _ = question_sources
+    explanation = "The available documents do not establish this patient's requested information."
+    generate.side_effect = [ValueError("answer must explain the result"),
+                            llm.PatientQuestionAnswer(status="not_found", answer=explanation)]
+    result = rag.answer_patient_question("Question", "Consulta", patient.model_dump(), ["68339"], [], [])
+    assert generate.call_count == 2
+    assert result["response"]["answer"] == explanation
+    assert result["status"] == "not_found"
 
 
 
