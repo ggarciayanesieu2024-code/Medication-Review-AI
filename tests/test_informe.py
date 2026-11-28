@@ -1,8 +1,7 @@
 """Tests for the report (src/Reports/informe.py) and its download formats (src/Reports/exportar.py).
 
-The full set of unsafe and safe example sentences (tests/fixtures/safety_cases.json)
-is Person 5's next deliverable; these tests cover the footer, the report structure,
-the shared forbidden-phrase check, and the PDF and HTML files.
+These tests cover unsafe and safe examples from tests/fixtures/safety_cases.json,
+the footer, report structure, shared content screening, and PDF/HTML exports.
 """
 import json
 from pathlib import Path
@@ -223,7 +222,7 @@ def test_save_report_writes_pdf_and_html(tmp_path):
         assert path.stat().st_size > 0
 
 
-# ---------------------------------------------------------------- safety cases (deliverable 3)
+# ---------------------------------------------------------------- safety cases
 #
 # tests/fixtures/safety_cases.json holds unsafe sentences that must be blocked and
 # safe ones that must pass. Unsafe sentences marked "known_gap" are not caught by

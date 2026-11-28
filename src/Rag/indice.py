@@ -42,7 +42,7 @@ from src.config import (
 
 
 def main() -> None:
-    # 1. Read the JSON file created by Lucia's CIMA parser.
+    # 1. Read the parsed CIMA fragments file.
     with open(FRAGMENTS_FILE, encoding="utf-8") as input_file:
         fragments = json.load(input_file)
 

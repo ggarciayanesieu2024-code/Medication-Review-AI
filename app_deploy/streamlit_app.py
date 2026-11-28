@@ -1,4 +1,4 @@
-"""Entry point for the hosted demo on Streamlit Community Cloud (Person 5).
+"""Entry point for the hosted demo on Streamlit Community Cloud.
 
 Community Cloud uses the full requirements.txt at the repository root.
 This wrapper runs the same app.py used locally.

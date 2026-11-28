@@ -1,12 +1,11 @@
-"""Medication review report (Person 5).
+"""Medication review report.
 
 Builds the report for one patient from:
 
-* the patient file (``Patient`` defined below, Lucía's format), and
+* the patient file (``Patient`` defined below), and
 * the findings produced by the rest of the system (``Finding``): duplicates and
-  ATC warnings and cascades from the rules (Person 2), interactions from the RAG
-  pipeline (Person 3), already checked by the shared citation verifier and
-  forbidden-phrase list (Person 4).
+  ATC warnings and cascades from deterministic rules, and interactions from the
+  RAG pipeline, checked by shared citation verification and content screening.
 
 The report
 1. groups the patient's medicines by prescriber,

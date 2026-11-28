@@ -68,7 +68,7 @@ Launch the website with the environment active:
 streamlit run app.py
 ```
 
-Choose a patient or upload a patient JSON file. Leave the question blank for a standard review, enter a patient question, or use the proposed-medicine tab. See `docs/person5.md` for patient format and interface details; `docs/person3.md` explains the integrated RAG and notebook workflow.
+Choose a patient or upload a patient JSON file. Leave the question blank for a standard review, enter a patient question, or use the proposed-medicine tab. See [interface and report documentation](docs/person_5_interface_reports.md) for patient format and interface details; [RAG and notebook documentation](docs/person_3_rag.md) explains the integrated RAG and notebook workflow.
 
 ## Manual checks and RAG evaluation
 
@@ -102,7 +102,7 @@ The same evaluator can be run from the terminal:
 .venv\Scripts\python -m src.Evaluation.evaluar --mode live --scope all --split development
 ```
 
-Use `--no-grade` to generate without grading, `--only D01` or `--only P-E3` to select a case, and `--output <path>` to save the complete results. No report file is written unless requested. The default CLI mode is retrieval only; `--help` lists the options. `docs/resultados_antes.json` remains the historical patient-evaluation baseline.
+Use `--no-grade` to generate without grading, `--only D01` or `--only P-E3` to select a case, and `--output <path>` to save the complete results. No report file is written unless requested. The default CLI mode is retrieval only; `--help` lists the options. `docs/history/patient_baseline_2026_11_23.json` remains the historical patient-evaluation baseline.
 
 Run regression tests with `.venv\Scripts\python -m pytest -q`. Passing tests checks exercised behavior; it does not establish live answer quality or clinical correctness. Clear notebook outputs before sharing patient experiments.
 
@@ -122,11 +122,11 @@ Some mathematical symbols appear as `?` in the supplied CIMA sections. Long sect
 
 ## Shared data
 
-Large raw/generated data and local indexes are not in Git. The team's shared CIMA snapshot is `fragmentos_cima_2026-11-10_v3.json` (18 registrations, 99 sections). Place it at `data/processed/fragmentos_cima.json` before preparation. Obtain the parsed nomenclator through the shared data or the preparation scripts. Check supplied SHA256 values with `Get-FileHash <file> -Algorithm SHA256`. If notebook preparation updates the sources, recheck affected benchmark labels and snapshot hashes.
+Large raw/generated data and local indexes are not in Git. The earlier shared CIMA snapshot, `fragmentos_cima_2026-11-10_v3.json`, contains 18 registrations and 99 sections; the current recorded local benchmark contains 23 registrations and 128 sections. Place the supplied corpus at `data/processed/fragmentos_cima.json` and use the preparation scripts for missing coverage. Obtain the parsed nomenclator through shared data or preparation. Check supplied SHA256 values with `Get-FileHash <file> -Algorithm SHA256`. If preparation changes the sources, recheck affected labels and the benchmark manifest; the older shared file does not reproduce the current snapshot by itself.
 
 
-## Final validation
+## Documentation and verification
 
-The final prototype passed 266 automated tests. The stored-answer database covers 414 of 435 planned searches, with 27 verified quotations and zero validation errors.
+The [documentation index](docs/README.md) links the five contribution records, current design decisions and verification status. Contributions are traced to Git commits and the repository tree.
 
-See [Final project validation](docs/final_validation.md) for evaluation results, deployment instructions and remaining limitations.
+The most recent local suite run before the documentation refresh completed with **305 passed and 1 skipped**. The current automatic final-answer benchmark has not been run in full against the live service because quota was exhausted. Historical audit, patient-baseline and validation JSON files are preserved separately and are not current answer-accuracy results. See [verification and evaluation status](docs/validation.md).

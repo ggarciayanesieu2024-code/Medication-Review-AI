@@ -23,7 +23,7 @@
     "data/pacientes/paciente_E4.json": "f848a9958d9e719607d82e756ea16ac921d2d3d4c0ab2d1f1f0d47fbdf106e9d",
     "data/pacientes/paciente_E5.json": "2b84bb96b3d56232d2239fae005d7c7d3a3495b5625f7ff477b45e7101a72c0b",
     "data/pacientes/paciente_E6.json": "c2bf42b62dbd54dc0ece24f1f040f5ddfb517a0db221c7459c550b1c9893e128",
-    "src/Evaluation/evaluation_cases.json": "096c821ae831c427780464c7c0b13a82c79275b6cbb36bb492433d46ac80b850"
+    "src/Evaluation/evaluation_cases.json": "98af068c8ee81ef6d89f0f9aa321f5ddfa62a9164aebe8aa293aaa63b0171e87"
   },
   "revision_note": "Consolidated 24 standalone and 12 patient cases into evaluation_cases.json. Existing standalone references/splits and patient checklist expectations preserved. Patient rubrics are migrated draft checklists, not new clinical validation. Evaluation logic now grades final displayed answers/reviews; source metrics remain diagnostics. Historical patient-file expectations remain unchanged. E6 source-availability wording was corrected: all five registrations now have local 4.5 sections; its former checklist referred to the older snapshot. Clinical finding/grouping labels were not changed.",
   "updated_on": "2026-11-28",

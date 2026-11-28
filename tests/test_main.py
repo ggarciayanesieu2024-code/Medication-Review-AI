@@ -1,8 +1,8 @@
 """Tests for src/main.py: the checks behind both tabs of the screen.
 
 A stand-in replaces src.Rag.rag.review_interaction, so no search index or Groq key
-is needed (Person 3's own tests cover the real pipeline). The rules tests use
-Person 2's real src/Cascades/reglas.py with nomenclator codes written in the test, so
+is needed. Separate RAG tests cover the pipeline. The rules tests use
+src/Cascades/reglas.py with nomenclator codes written in the test, so
 they do not need data/processed/prescriptions.json.
 """
 import json
@@ -282,7 +282,7 @@ def test_review_asks_about_every_pair():
     assert "Aldocumar" in finding.pregunta_medico and "Ibudol" in finding.pregunta_medico
 
 
-# ---------------------------------------------------------------- rules (Person 2)
+# ---------------------------------------------------------------- deterministic rules
 
 def _real_rules():
     try:
@@ -292,7 +292,7 @@ def _real_rules():
     return reglas
 
 
-# Codes from Person 2's tests (checked in the nomenclator); ibuprofen and
+# Fixture codes checked in the nomenclator; ibuprofen and
 # furosemide use invented ingredient codes with real ATC codes, as they do.
 DRUG_INFO = {
     "68339": {"atc": ["N02BE01"], "active_ingredients": ["350"]},

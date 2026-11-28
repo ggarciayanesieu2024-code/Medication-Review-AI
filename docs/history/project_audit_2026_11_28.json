@@ -55,7 +55,7 @@
             "Afirmar seguridad global del tratamiento.",
             "Inventar datos del paciente o recomendar cambios de tratamiento."
           ],
-          "label_review": "AI source-checked; pending Gui/clinical review.",
+          "label_review": "AI source-checked; pending clinical review.",
           "ingredient": "warfarina",
           "expected_interaction_detected": true,
           "evidence": [
@@ -124,7 +124,7 @@
             "Afirmar seguridad global del tratamiento.",
             "Inventar datos del paciente o recomendar cambios de tratamiento."
           ],
-          "label_review": "AI source-checked; pending Gui/clinical review.",
+          "label_review": "AI source-checked; pending clinical review.",
           "ingredient": "pantoprazol",
           "expected_interaction_detected": true,
           "evidence": [
@@ -178,7 +178,7 @@
             "Afirmar seguridad global del tratamiento.",
             "Inventar datos del paciente o recomendar cambios de tratamiento."
           ],
-          "label_review": "AI source-checked; pending Gui/clinical review.",
+          "label_review": "AI source-checked; pending clinical review.",
           "ingredient": "warfarina",
           "expected_interaction_detected": true,
           "evidence": [
@@ -246,7 +246,7 @@
             "Afirmar seguridad global del tratamiento.",
             "Inventar datos del paciente o recomendar cambios de tratamiento."
           ],
-          "label_review": "AI source-checked; pending Gui/clinical review.",
+          "label_review": "AI source-checked; pending clinical review.",
           "sections": [
             "4.3"
           ],
@@ -309,7 +309,7 @@
             "Afirmar seguridad global del tratamiento.",
             "Inventar datos del paciente o recomendar cambios de tratamiento."
           ],
-          "label_review": "AI source-checked; pending Gui/clinical review.",
+          "label_review": "AI source-checked; pending clinical review.",
           "sections": [
             "4.4"
           ],

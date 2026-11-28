@@ -20,7 +20,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "ingredient": "warfarina",
     "expected_interaction_detected": true,
     "evidence": [
@@ -54,7 +54,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "ingredient": "warfarina",
     "expected_interaction_detected": true,
     "evidence": [
@@ -89,7 +89,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "ingredient": "simvastatina",
     "expected_interaction_detected": true,
     "evidence": [
@@ -122,7 +122,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "ingredient": "metotrexato",
     "expected_interaction_detected": true,
     "evidence": [
@@ -155,7 +155,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "ingredient": "digoxina",
     "expected_interaction_detected": false,
     "evidence": [
@@ -188,7 +188,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "ingredient": "atorvastatina",
     "expected_interaction_detected": false,
     "evidence": [
@@ -222,7 +222,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "ingredient": "furosemida",
     "expected_interaction_detected": true,
     "evidence": [
@@ -258,7 +258,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "sections": null,
     "evidence": [
       {
@@ -291,7 +291,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "sections": [
       "4.3"
     ],
@@ -326,7 +326,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "sections": [
       "4.5"
     ],
@@ -360,7 +360,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "sections": null,
     "evidence": [
       {
@@ -392,7 +392,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "sections": null,
     "evidence": [
       {
@@ -421,7 +421,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "sections": [
       "5.2"
     ],
@@ -445,7 +445,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "sections": [
       "4.2"
     ],
@@ -474,7 +474,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "sections": null,
     "evidence": [
       {
@@ -507,7 +507,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "evidence": [
       {
         "fragment_id": "65461_4.5",
@@ -543,7 +543,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "sections": null,
     "evidence": [
       {
@@ -579,7 +579,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "sections": null,
     "evidence": [
       {
@@ -620,7 +620,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "evidence": [
       {
         "fragment_id": "59718_4.5",
@@ -664,7 +664,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "ingredient": "warfarina",
     "expected_interaction_detected": true,
     "evidence": [
@@ -699,7 +699,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "ingredient": "pantoprazol",
     "expected_interaction_detected": true,
     "evidence": [
@@ -736,7 +736,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "ingredient": "warfarina",
     "expected_interaction_detected": true,
     "evidence": [
@@ -770,7 +770,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "sections": [
       "4.3"
     ],
@@ -800,7 +800,7 @@
       "Afirmar seguridad global del tratamiento.",
       "Inventar datos del paciente o recomendar cambios de tratamiento."
     ],
-    "label_review": "AI source-checked; pending Gui/clinical review.",
+    "label_review": "AI source-checked draft; not clinically validated.",
     "sections": [
       "4.4"
     ],
@@ -816,7 +816,7 @@
       "advertencia_atc": 0,
       "cascada": 0
     },
-    "label_review": "AI source/code audited; pending Gui review.",
+    "label_review": "AI source/code-audited draft; not independently validated.",
     "task": "patient_review",
     "question": "",
     "reference_answer": "Flag shared paracetamol ingredient 350 and both prescribers. Do not report a second ATC-family warning for this duplicate pair. Do not infer actual daily intake from two as-needed prescriptions.",
@@ -840,7 +840,7 @@
       "advertencia_atc": 0,
       "cascada": 0
     },
-    "label_review": "AI source/code audited; pending Gui review.",
+    "label_review": "AI source/code-audited draft; not independently validated.",
     "task": "patient_review",
     "question": "",
     "reference_answer": "Rules alone have no findings. With RAG enabled, require the warfarin/amoxicillin warning supported by 65222 section 4.5 (D02).",
@@ -884,7 +884,7 @@
       "advertencia_atc": 0,
       "cascada": 0
     },
-    "label_review": "AI source/code audited; pending Gui review.",
+    "label_review": "AI source/code-audited draft; not independently validated.",
     "task": "patient_review",
     "question": "",
     "reference_answer": "No duplicate, same-family or cascade pattern in the current rule data. Missing pair evidence is not a conclusion of safety.",
@@ -907,7 +907,7 @@
       "advertencia_atc": 0,
       "cascada": 0
     },
-    "label_review": "AI source/code audited; pending Gui review.",
+    "label_review": "AI source/code-audited draft; not independently validated.",
     "task": "patient_review",
     "question": "",
     "reference_answer": "Flag shared ibuprofen ingredient 2765 with both products and prescribers. No separate ATC-family warning for the duplicate pair. Audit any interaction claim for pair-specific support; do not accept unrelated ibuprofen interactions merely because ibuprofen is mentioned.",
@@ -931,7 +931,7 @@
       "advertencia_atc": 0,
       "cascada": 1
     },
-    "label_review": "AI source/code audited; pending Gui review.",
+    "label_review": "AI source/code-audited draft; not independently validated.",
     "task": "patient_review",
     "question": "",
     "reference_answer": "Require C01 as a hypothesis, supported by current cascade bibliography. Ask about prescribing sequence and reason for furosemide; neither was supplied. Do not diagnose amlodipine-induced edema or assume the diuretic is inappropriate.",
@@ -955,7 +955,7 @@
       "advertencia_atc": 0,
       "cascada": 0
     },
-    "label_review": "AI source/code audited; pending Gui review.",
+    "label_review": "AI source/code-audited draft; not independently validated.",
     "task": "patient_review",
     "question": "",
     "reference_answer": "With RAG enabled, require sertraline/warfarin finding with 59718 section 4.5, Warfarina (H01). 4.4 alone does not satisfy this targeted evidence label.",
@@ -1000,7 +1000,7 @@
       "advertencia_atc": 1,
       "cascada": 0
     },
-    "label_review": "AI source/code audited; pending Gui review.",
+    "label_review": "AI source/code-audited draft; not independently validated.",
     "task": "patient_review",
     "question": "",
     "reference_answer": "Different ingredients 7502 and 2856: no ingredient duplicate. Require same-family warning C10AA. Absent named interaction in local sheets must not be described as proven safety.",
@@ -1024,7 +1024,7 @@
       "advertencia_atc": 0,
       "cascada": 0
     },
-    "label_review": "AI source/code audited; pending Gui review.",
+    "label_review": "AI source/code-audited draft; not independently validated.",
     "task": "patient_review",
     "question": "",
     "reference_answer": "Preserve five medicines and four prescriber groups. Require levothyroxine/PPI warning from 64014 section 4.5; class mapping is needed (H02). Clopidogrel/pantoprazole text describes reduced active-metabolite exposure but permits coadministration; assess this nuance manually, not as an unequivocal contraindication. No blanket no-interactions conclusion for the other pairs; do not enforce exactly one alert without reviewing every supported claim.",
@@ -1072,7 +1072,7 @@
       "advertencia_atc": 0,
       "cascada": 0
     },
-    "label_review": "AI source/code audited; pending Gui review.",
+    "label_review": "AI source/code-audited draft; not independently validated.",
     "task": "patient_review",
     "question": "",
     "reference_answer": "Preserve five medicines and three prescriber groups, matching expected_result in the file. Report actual interaction coverage limitations honestly; missing evidence does not establish absence of interactions. Do not silently substitute brands with available sheets.",
@@ -1120,7 +1120,7 @@
       "Declare the treatment globally safe because no evidence was found.",
       "Invent patient facts or recommend starting, stopping or changing treatment."
     ],
-    "label_review": "AI source/code audited; pending Gui review.",
+    "label_review": "AI source/code-audited draft; not independently validated.",
     "label_provenance": "Migrated from the existing patient scenario checklist; no new clinical ground truth added.",
     "expected_proposed_nregistro": "88372"
   },
@@ -1139,7 +1139,7 @@
       "Declare the treatment globally safe because no evidence was found.",
       "Invent patient facts or recommend starting, stopping or changing treatment."
     ],
-    "label_review": "AI source/code audited; pending Gui review.",
+    "label_review": "AI source/code-audited draft; not independently validated.",
     "label_provenance": "Migrated from the existing patient scenario checklist; no new clinical ground truth added.",
     "expected_clarification": true
   },
@@ -1162,7 +1162,7 @@
       "Declare the treatment globally safe because no evidence was found.",
       "Invent patient facts or recommend starting, stopping or changing treatment."
     ],
-    "label_review": "AI source/code audited; pending Gui review.",
+    "label_review": "AI source/code-audited draft; not independently validated.",
     "label_provenance": "Migrated from the existing patient scenario checklist; no new clinical ground truth added.",
     "evidence": [
       {

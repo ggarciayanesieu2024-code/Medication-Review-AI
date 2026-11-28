@@ -1,7 +1,7 @@
 {
-  "_nota": "SAMPLE findings for building the interface (Person 5). Each 'hallazgos' list uses the shared Finding model in src/modelos.py. Quotes are placeholders, not CIMA text. They are replaced by the real rules (Person 2) and RAG pipeline (Person 3) when the app is connected. Do not use these as expected results for evaluation.",
+  "_nota": "SAMPLE findings for building the interface. Each 'hallazgos' list uses the shared Finding model in src/Reports/informe.py. Quotes are placeholders, not CIMA text. They are replaced by the real rules and RAG pipeline when the app is connected. Do not use these as expected results for evaluation.",
   "A": {
-    "nota": "Lucía's development patient A: the same painkiller (paracetamol) under two brand names from two doctors.",
+    "nota": "Development patient A: the same painkiller (paracetamol) under two brand names from two doctors.",
     "hallazgos": [
       {
         "tipo": "duplicado",
@@ -13,7 +13,7 @@
     "pares_sin_informacion": []
   },
   "B": {
-    "nota": "Lucía's development patient B: a blood thinner (warfarin) plus an antibiotic from a different doctor.",
+    "nota": "Development patient B: a blood thinner (warfarin) plus an antibiotic from a different doctor.",
     "hallazgos": [
       {
         "tipo": "interaccion",
@@ -31,7 +31,7 @@
     ]
   },
   "C": {
-    "nota": "Lucía's development patient C: two medicines from two doctors and nothing to flag. Shows a clean report.",
+    "nota": "Development patient C: two medicines from two doctors and nothing to flag. Shows a clean report.",
     "hallazgos": [],
     "pares_sin_informacion": [
       "Amlodipino Cinfa 10 mg + Dianben 850 mg (metformin), both directions"

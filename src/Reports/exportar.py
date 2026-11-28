@@ -1,4 +1,4 @@
-"""Download formats for the medication review report (Person 5).
+"""Download formats for the medication review report.
 
 * ``render_html`` - a self-contained web page. It opens in any browser, needs no
   other application, and has a "Print or save as PDF" button.

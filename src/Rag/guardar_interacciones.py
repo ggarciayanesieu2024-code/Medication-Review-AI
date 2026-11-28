@@ -1,4 +1,4 @@
-"""Ask the model every interaction question once and store the answers (Person 5).
+"""Ask the model every interaction question once and store the answers.
 
 Run on a computer where the model is set up (full requirements.txt, the search
 index built from the shared CIMA file, GROQ_API_KEY in .env), from the project
@@ -8,8 +8,8 @@ root:
 
 It writes data/interacciones_guardadas.json with one answer per (technical
 sheet, ingredient) search for the medicines in data/catalogo_medicamentos.json.
-Upload that file to GitHub: the shared link, and any computer without the
-model, then shows these stored answers instead of "Not checked".
+The application can replay this cache for interaction reviews when live model
+resources are unavailable.
 
 The answers are saved after each question. Running the command again only asks
 the questions that are missing, so it can be repeated after an interruption or
