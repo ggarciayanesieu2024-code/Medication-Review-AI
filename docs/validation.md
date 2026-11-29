@@ -85,3 +85,51 @@ The system remains an academic prototype using synthetic patients.
 It is not clinically validated or suitable for autonomous treatment decisions.
 
 The actual hosted cloud deployment was not verified in this session.
+
+
+## Semantic verification follow-up - 29 November 2026
+
+Base revision: 0be67cf. Branch: final-answer-validation.
+
+### Improvements
+
+- Added second-pass semantic verification for patient-specific and
+  standalone medicine answers.
+- Checks evidence support, patient facts, numerical consistency,
+  treatment safety and response language.
+- Rejects unverified answers and permits one corrective generation attempt.
+- Provides verified source excerpts when patient-answer generation is
+  rejected, without presenting them as a successful clinical conclusion.
+- Background medicine-pair searches retain existing verification to
+  limit additional API consumption.
+
+### Validation results
+
+- 361 automated tests passed; one existing benchmark hash check failed.
+- 20 additional regression tests introduced.
+- Six out of six live adversarial verification decisions matched expectations.
+- The verifier accepted the supported answer and rejected deliberately
+  incorrect numerical reasoning, unsupported conclusions, invented patient
+  facts, unsafe treatment instructions and incorrect response language.
+- Report integration tests confirmed that rejected conclusions are withheld
+  and source excerpts remain available in the generated report.
+
+### Remaining limitations
+
+The verifier incorrectly classified language in two rejected English
+examples, although both overall rejection decisions were correct.
+
+The latest live P-CONTEXT answer was blocked by the original safety
+screening before semantic verification. The subsequent P-NEW request
+could not complete because of the provider rate limit.
+
+Standalone semantic verification and the evidence-only fallback passed
+automated tests but have not yet been retested with live generation.
+
+The original CIMA snapshot could not be recovered from local copies or
+alternative JSON serializations. Its expected benchmark hash remains unchanged.
+
+Semantic verification reduces risk but does not guarantee clinical accuracy.
+The additional model call increases token consumption and latency.
+Independent clinical validation and hosted deployment verification
+remain outstanding.
