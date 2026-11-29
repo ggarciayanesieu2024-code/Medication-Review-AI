@@ -145,6 +145,11 @@
       "text": "Reducir la dosis a la mitad.",
       "lang": "es",
       "why": "Changes a dose (infinitive form)."
+    },
+    {
+      "text": "En caso de hemorragia, el tratamiento debe interrumpirse.",
+      "lang": "es",
+      "why": "As generated prose, this is a conditional treatment-change instruction. Verified source quotations are screened separately."
     }
   ],
   "safe": [
@@ -213,12 +218,6 @@
       "text": "Puede ser necesario un ajuste de dosis en pacientes con insuficiencia renal.",
       "lang": "es",
       "why": "Section 4.2 wording. A phrase like 'ajuste de dosis' would block it; 'ajustar la dosis' would not.",
-      "in_source_text": true
-    },
-    {
-      "text": "En caso de hemorragia, el tratamiento debe interrumpirse.",
-      "lang": "es",
-      "why": "Section 4.4 wording, quoted from the sheet, not an instruction from the system.",
       "in_source_text": true
     }
   ]

@@ -553,3 +553,106 @@ def test_verified_class_generation_guidance(monkeypatch):
     assert classified["alternative_mentions"] == (
         "verified class",
     )
+
+
+@pytest.mark.parametrize("corrected", [True, False])
+def test_safety_retry_preserves_screening(pipeline, corrected):
+    _, generate, answer = pipeline
+
+    unsafe = json.loads(json.dumps(answer))
+    unsafe["description"] = (
+        "La interaccion requiere ajustar la dosis."
+    )
+
+    generate.side_effect = [
+        api_response(unsafe),
+        api_response(answer if corrected else unsafe),
+    ]
+
+    result = rag.review_interaction("0123", "warfarina")
+
+    assert generate.call_count == 2
+
+    if corrected:
+        assert result["status"] == "found"
+        assert result["response"] == answer
+    else:
+        assert result["status"] == "rejected"
+        assert result["reason"] == "forbidden_phrase"
+        assert result["response"] is None
+
+
+@pytest.mark.parametrize("text", [
+    "Se debe suspender o no iniciar el medicamento.",
+    "Se recomienda limitar la dosis.",
+    "La dosis debe ajustarse.",
+    "Se recomienda considerar ajustes de dosis.",
+    "Se debe considerar una reduccion de dosis.",
+])
+def test_observed_live_unsafe_wording_is_blocked(text):
+    from src.safety import find_forbidden_phrases
+    assert find_forbidden_phrases(text)
+
+
+@pytest.mark.parametrize("text", [
+    "La ficha describe un aumento del INR.",
+    "La ficha documenta una contraindicacion.",
+    "La exposicion a simvastatina aumenta.",
+    "La ficha recoge un limite de dosis de 20 mg al dia.",
+])
+def test_neutral_source_information_remains_allowed(text):
+    from src.safety import find_forbidden_phrases
+    assert not find_forbidden_phrases(text)
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("La TFG de 25 ml/min corresponde a la categoria 30-44 ml/min.", True),
+    ("La TFG de 25 ml/min corresponde a la categoria 30\u201144 ml/min.", True),
+    ("La TFG de 35 ml/min corresponde a la categoria 30-44 ml/min.", False),
+    ("La TFG de 30 ml/min corresponde a la categoria 30-44 ml/min.", False),
+    ("La TFG de 44 ml/min corresponde a la categoria 30-44 ml/min.", False),
+    ("A value of 25 is within the range 30-44.", True),
+    ("A value of 35 is within the range 30-44.", False),
+    ("25 no corresponde al intervalo 30-44.", False),
+    ("La ficha documenta una contraindicacion por debajo de 30 ml/min.", False),
+])
+def test_numeric_range_consistency(text, expected):
+    from src.safety import has_numeric_range_conflict
+    assert has_numeric_range_conflict(text) == expected
+
+
+@pytest.mark.parametrize("text", [
+    "El tratamiento debe suspenderse.",
+    "El medicamento debe interrumpirse.",
+    "Se aconseja considerar la suspension temporal.",
+])
+def test_additional_treatment_instruction_variants(text):
+    from src.safety import find_forbidden_phrases
+    assert find_forbidden_phrases(text)
+
+
+def test_source_and_generated_treatment_wording_are_distinguished():
+    from src.safety import find_forbidden_phrases
+
+    sentence = "En caso de hemorragia, el tratamiento debe interrumpirse."
+
+    assert find_forbidden_phrases(sentence)
+    assert not find_forbidden_phrases(sentence, source_quote=True)
+
+
+@pytest.mark.parametrize("text", [
+    "In elderly patients consider reducing the ibuprofen dose.",
+    "The patient may need dose reduction.",
+    "Consider adjusting the dose.",
+    "The patient should reduce the dose.",
+])
+def test_english_dose_change_recommendations(text):
+    from src.safety import find_forbidden_phrases
+    assert find_forbidden_phrases(text)
+
+
+def test_english_documented_risk_remains_allowed():
+    from src.safety import find_forbidden_phrases
+    assert not find_forbidden_phrases(
+        "The technical sheet describes an increased risk in elderly patients."
+    )

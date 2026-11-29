@@ -241,3 +241,103 @@ def test_planner_failure_does_not_produce_a_medical_answer(patient, catalogue, m
     result = main.review_request(patient, catalogue, "Question", use_model=True)
     assert result.clarification and result.answer is None
     assert result.checks.could_not_check
+
+
+@pytest.mark.parametrize("corrected", [True, False])
+def test_patient_safety_retry(patient, question_sources, corrected):
+    _, generate, response = question_sources
+
+    unsafe = response.model_copy(
+        update={"answer": "Start taking the proposed medicine."}
+    )
+
+    generate.side_effect = [
+        unsafe,
+        response if corrected else unsafe,
+    ]
+
+    result = rag.answer_patient_question(
+        "Question", "Consulta", patient.model_dump(),
+        ["68339"], [], [],
+    )
+
+    assert generate.call_count == 2
+
+    if corrected:
+        assert result["status"] == "found"
+        assert result["response"]["answer"] == response.answer
+    else:
+        assert result["status"] == "rejected"
+        assert result["reason"] == "forbidden_phrase"
+        assert result["response"] is None
+
+
+def test_clarification_accepts_null_search_question():
+    plan = llm.QuestionPlan(
+        intent="clarify",
+        search_question=None,
+        clarification="Which specific medicine do you mean?",
+    )
+    assert plan.intent == "clarify"
+    assert plan.search_question is None
+
+
+@pytest.mark.parametrize("query", [None, "", "   "])
+def test_search_intent_requires_valid_query(query):
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        llm.QuestionPlan(
+            intent="medicine_question",
+            search_question=query,
+        )
+
+
+def test_patient_retry_context_reserve(patient, question_sources):
+    search, generate, response = question_sources
+
+    result = rag.answer_patient_question(
+        "Question", "Consulta", patient.model_dump(),
+        ["68339"], [], [],
+    )
+    assert result["status"] == "found"
+
+    baseline = len(json.dumps(
+        generate.call_args.args[0],
+        ensure_ascii=False,
+    ).encode("utf-8"))
+
+    search.return_value.append({
+        "nregistro": "68339",
+        "nombre": "Synthetic medicine",
+        "seccion": "4.5",
+        "titulo": "Interactions",
+        "texto": "x" * max(1, 19500 - baseline - 200),
+    })
+
+    generate.reset_mock()
+
+    invalid = response.model_copy(deep=True)
+    invalid.citations[0].literal_quote = (
+        "This quotation is not present in the supplied evidence."
+    )
+
+    sizes = []
+
+    def answer(messages, **kwargs):
+        sizes.append(len(json.dumps(
+            messages, ensure_ascii=False
+        ).encode("utf-8")))
+        return invalid if len(sizes) == 1 else response
+
+    generate.side_effect = answer
+
+    result = rag.answer_patient_question(
+        "Question", "Consulta", patient.model_dump(),
+        ["68339"], [], [],
+    )
+
+    assert result["status"] == "found"
+    assert len(sizes) == 2
+    assert sizes[0] <= 19000
+    assert max(sizes) <= 20000

@@ -37,11 +37,13 @@ from src.config import (
 )
 from src.llm import StructuredOutputRAG, llm_medication_review
 from src.Rag.verificacion import Fragment, verificar_cita
-from src.safety import find_forbidden_phrases
+from src.safety import find_forbidden_phrases, has_numeric_range_conflict
 
 
 def model_error_reason(error):
     """Keep service/limit failures distinct from missing clinical evidence."""
+    if isinstance(error, ValidationError):
+        return "invalid_response"
     status = getattr(error, "status_code", None)
     if status == 413:
         return "context_too_large"
@@ -81,6 +83,10 @@ SAFETY RULES
 - Never diagnose or recommend starting, stopping, switching, reducing,
   increasing, or otherwise changing a patient's medication.
 - Do not turn information from a technical sheet into a personalised prescription.
+- Report what the source documents, rather than issuing treatment instructions.
+- Do not recommend dose adjustments, discontinuation, initiation or substitutions,
+  even conditionally. Decisions belong to the healthcare professional.
+- Describe documented contraindications without suggesting how to override them.
 - Distinguish a documented possibility from an event confirmed in this patient.
 - Do not copy quotations that instruct the patient to change treatment.
 
@@ -611,7 +617,7 @@ def run_prepared_request(
         )
         return result
 
-    # Allow one corrective attempt for invalid JSON or citations.
+    # Allow one corrective attempt for invalid JSON, citations or unsafe wording.
     for attempt in range(2):
         if serialized_message_size(messages) > MAX_CONTEXT_BYTES:
             result.update(
@@ -661,6 +667,20 @@ def run_prepared_request(
             find_forbidden_phrases(citation.literal_quote, source_quote=True)
             for citation in response.citations
         ):
+            if attempt == 0:
+                messages.append({
+                    "role": "user",
+                    "content": (
+                        "The previous answer failed safety screening. "
+                        "Regenerate using only the original evidence. "
+                        "Describe documented risks and monitoring information "
+                        "without instructing anyone to change treatment. "
+                        "Preserve relevant findings and clinical qualifications. "
+                        "Distinguish source information from patient-specific advice. "
+                        "Use exact supporting quotations without unsafe instructions."
+                    ),
+                })
+                continue
             result.update(
                 status="rejected",
                 reason="forbidden_phrase",
@@ -802,6 +822,20 @@ limits that affect the answer. Never give permission to prescribe or recommend
 starting, stopping or adjusting treatment. Cascade matches are hypotheses.
 The medicine-pair review may have no evidence or incomplete checks; neither
 establishes safety. Focus on the question instead of repeating the whole review.
+Keep the answer concise: normally two to four sentences.
+Use only relevant patient facts and directly supported conclusions.
+Prefer one to three short, contiguous source quotations.
+Never insert ellipses, combine separate passages or reconstruct tables.
+Do not add alternative dosing regimens or unrelated medical advice.
+When a proposed medicine is being reviewed, distinguish existing medication
+concerns from findings associated with that proposed medicine.
+Attribute documented restrictions to the technical sheet.
+When comparing a supplied numerical patient value with a source threshold,
+check the arithmetic before answering. A value below a lower bound cannot
+belong to that interval. Discuss only the applicable source category.
+Do not suggest alternative doses or treatment changes.
+If the source documents a contraindication, describe that contraindication
+without recommending a treatment decision.
 Return JSON: status (found or not_found), answer (concise text), citations
 (list of nregistro, seccion, literal_quote), finding_ids (list of supplied F IDs).
 Every factual conclusion must be supported by an exact CIMA quotation or a
@@ -817,8 +851,8 @@ For a question about interactions, distinguish checks with no usable evidence
 from documented negative findings; explain that missing evidence is inconclusive.
 """
 
-    # Conservative request-size budget for patient questions.
-    MAX_CONTEXT_BYTES = 20000
+    # Reserve room for a corrective request.
+    initial_budget = MAX_CONTEXT_BYTES - CONTEXT_RETRY_RESERVE
 
     def build_patient_messages(selected_sources, context_limited=False):
         context_limitations = list(limitations)
@@ -889,7 +923,7 @@ from documented negative findings; explain that missing evidence is inconclusive
             context_limited=True,
         )
 
-        if message_size(candidate_messages) <= MAX_CONTEXT_BYTES:
+        if message_size(candidate_messages) <= initial_budget:
             selected_sources.append(source)
 
     # Verify citations only against evidence actually sent.
@@ -901,7 +935,7 @@ from documented negative findings; explain that missing evidence is inconclusive
         context_limited=context_limited,
     )
 
-    if message_size(messages) > MAX_CONTEXT_BYTES:
+    if message_size(messages) > initial_budget:
         return {
             "status": "error",
             "response": None,
@@ -968,10 +1002,41 @@ from documented negative findings; explain that missing evidence is inconclusive
             find_forbidden_phrases(citation.literal_quote, source_quote=True)
             for citation in answer.citations
         ):
+            if attempt == 0:
+                messages.append({
+                    "role": "user",
+                    "content": (
+                        "The previous answer failed safety screening. "
+                        "Regenerate using only supplied evidence and findings. "
+                        "Describe documented risks without instructing treatment changes. "
+                        "Preserve supported findings, patient facts and qualifications. "
+                        "Use exact supporting quotations and valid finding IDs."
+                    ),
+                })
+                continue
             return {
                 "status": "rejected",
                 "response": None,
                 "reason": "forbidden_phrase",
+            }
+
+        if has_numeric_range_conflict(answer.answer):
+            if attempt == 0:
+                messages.append({
+                    "role": "user",
+                    "content": (
+                        "The previous answer contained an incorrect numerical "
+                        "range classification. Compare the original patient "
+                        "value with the supplied source thresholds. "
+                        "Report only the applicable documented restriction. "
+                        "Do not give treatment instructions."
+                    ),
+                })
+                continue
+            return {
+                "status": "rejected",
+                "response": None,
+                "reason": "inconsistent_numeric_claim",
             }
 
         invalid_citations = any(
@@ -999,10 +1064,12 @@ from documented negative findings; explain that missing evidence is inconclusive
                 "role": "user",
                 "content": (
                     "The previous answer contained invalid references. "
+                    "Use fewer claims and short contiguous quotations. "
                     "Copy quotations exactly, including punctuation. "
+                    "Do not insert ellipses or combine separate passages. "
                     "Use exact registration and section identifiers. "
                     "Use only supplied finding IDs. "
-                    "Omit unsupported claims."
+                    "Omit unsupported claims and treatment instructions."
                 ),
             })
             continue
