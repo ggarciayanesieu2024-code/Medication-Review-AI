@@ -208,9 +208,8 @@ def render_pdf(report: Report) -> bytes:
                             bg=colors.HexColor("#f6f7f9"), edge=colors.HexColor("#9ca3af"), left_bar=True),
                       Spacer(1, 6)]
         elif b.kind == "footer":
-            rule = Table([[""]], colWidths=[width], rowHeights=[2])
-            rule.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, 0), 0.6, line)]))
-            story += [Spacer(1, 14), rule, Paragraph(_p(b.text), st["footer"])]
+            # The disclaimer is already rendered on every PDF page.
+            continue
 
     def on_page(canvas, doc_):
         canvas.saveState()

@@ -75,6 +75,7 @@ STORED_ANSWERS_FILE = DATA_DIR / "interacciones_guardadas.json"
 REASON_TEXT = {
     "forbidden_phrase": "the model's answer was blocked by the safety check",
     "invalid_citation": "the model's answer quoted text that could not be verified",
+    "inconsistent_numeric_claim": "the model produced an inconsistent numerical comparison",
     "invalid_response": "the model's answer was not in the expected format",
     "generation_failed": "the model could not be reached",
     "rate_limited": "the model service reached its request/token limit; wait before trying again",

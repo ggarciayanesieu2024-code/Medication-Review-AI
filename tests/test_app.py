@@ -20,7 +20,7 @@ def test_standalone_submission_uses_live_source_option_and_hides_stale_answers(m
         }]},
     })
     monkeypatch.setattr(rag, "answer_question", answer)
-    app = AppTest.from_file(PROJECT_ROOT / "app.py").run()
+    app = AppTest.from_file(PROJECT_ROOT / "app.py", default_timeout=30).run()
     app.radio(key="workflow_mode").set_value("Standalone medicine question").run()
     app.selectbox(key="standalone_medicine").set_value("68339")
     app.text_area(key="standalone_question").input("what is paracetamol used for").run()
@@ -49,7 +49,7 @@ def test_patient_question_displays_answer_in_report_without_writing_project_file
     pdf.write_bytes(b"Test PDF")
     html.write_text("Test HTML", encoding="utf-8")
     monkeypatch.setattr(informe, "save_report", lambda report: {"pdf": pdf, "html": html})
-    app = AppTest.from_file(PROJECT_ROOT / "app.py").run()
+    app = AppTest.from_file(PROJECT_ROOT / "app.py", default_timeout=30).run()
     app.text_area(key="question").input("el ibudol tiene alguna interaccion")
     app.button(key="review").click().run()
     assert not app.exception

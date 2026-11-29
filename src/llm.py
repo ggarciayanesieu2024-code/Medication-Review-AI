@@ -57,10 +57,18 @@ class QuestionPlan(BaseModel):
 
     model_config = {"extra": "forbid"}
     intent: Literal["review", "new_medicine", "medicine_question", "clarify"]
-    search_question: str = Field(min_length=1)
+    search_question: str | None = None
     medicine_ids: list[str] = Field(default_factory=list)
     proposed_nregistro: str | None = None
     clarification: str | None = None
+
+    @model_validator(mode="after")
+    def validate_search_question(self):
+        if self.intent != "clarify" and (
+            not self.search_question or not self.search_question.strip()
+        ):
+            raise ValueError("A search intent requires a search question.")
+        return self
 
 
 class PatientQuestionAnswer(BaseModel):
@@ -185,6 +193,8 @@ For medicine_question, identify the relevant catalogue medicines. For a broad
 question, medicine_ids may be empty (the patient's medicines will be searched).
 Use review for an explicit request for an overall medication review.
 For clarify, provide a concise clarification in the question's language.
+Set search_question and proposed_nregistro to null and medicine_ids to [].
+For all other intents, provide a non-empty search_question.
 For other intents, clarification is null. Do not answer the medical question.
 """
     return generate_json([

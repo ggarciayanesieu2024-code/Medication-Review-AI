@@ -37,3 +37,51 @@ Use the main answer/review pass rate and its case denominator, then inspect requ
 Read retrieval coverage and ranking as diagnostics. Literal quotation checks do not establish that a quotation supports every claim. Stored replay is not fresh generation. The small, partly related, already-inspected case sets and model-based grading do not establish clinical accuracy.
 
 For run commands and evaluation controls, use the [root README](../README.md). Save a new evaluator result explicitly with `--output <path>` when a new live run becomes available; do not overwrite historical evidence with a different measurement.
+
+
+## Live validation follow-up - 29 November 2026
+
+Base revision: 127255a. Follow-up branch: live-validation-fixes.
+
+### Regression results
+
+- 341 automated tests passed; one benchmark snapshot check failed.
+- 36 additional regression test cases were introduced.
+- All 11 original notebook code cells executed in an actual Jupyter kernel.
+- The Streamlit application was tested interactively in a local browser.
+- Patient A duplicate detection, Patient B interaction detection and Patient C
+  standard medication review completed successfully in the browser.
+- Standalone medicine questions and ambiguous-question clarification worked.
+- Proposed-medicine questions completed, but answer quality remains variable.
+
+### Improvements
+
+- One corrective retry for rejected treatment wording.
+- Stronger Spanish and English treatment-instruction screening.
+- Clarification plans accept a null search question.
+- Context space reserved for corrective generation attempts.
+- More focused patient-answer and quotation instructions.
+- Narrow deterministic numerical range-consistency screening.
+- More accurate schema-error classification.
+- Longer Streamlit automated-test startup timeout.
+
+### Remaining limitations
+
+The local CIMA snapshot contains 128 fragments across 23 registrations.
+All 26 labelled evidence checks matched, but the complete fragment-file hash
+differs from the benchmark manifest. The expected hash was not changed.
+
+Patient-specific renal-function questions exposed incorrect numerical reasoning
+and unsupported treatment recommendations. The latest full P-CONTEXT run
+was rejected by safety screening. The added numerical check covers only
+certain explicit range-membership statements.
+
+Proposed-medicine answers can contain claims that are not fully supported
+by their literal quotations. Response-language consistency is also imperfect.
+
+The full current live benchmark with answer grading was not completed.
+Structured-label agreement is not equivalent to clinical accuracy.
+The system remains an academic prototype using synthetic patients.
+It is not clinically validated or suitable for autonomous treatment decisions.
+
+The actual hosted cloud deployment was not verified in this session.

@@ -32,6 +32,35 @@ def find_forbidden_phrases(text: str, *, source_quote=False):
     ]
 
     patterns = {
+        "English dose-change recommendation": (
+            r"\b(?:consider|recommend|advise|should|must|"
+            r"may need|needs? to|should consider)\s+"
+            r"(?:(?:a|the|temporarily)\s+)?"
+            r"(?:reducing|increasing|adjusting|"
+            r"reduce|increase|adjust|dose reduction|"
+            r"dose adjustment|discontinuing|stopping)\b"
+        ),
+        "Reflexive treatment instruction": (
+            r"\b(?:debe|deben|deberia|deberian)"
+            r"\s+(?:suspenderse|interrumpirse|retirarse|"
+            r"reducirse|aumentarse|modificarse)\b"
+        ),
+        "Conditional treatment-change recommendation": (
+            r"\bconsiderar\s+(?:la\s+)?"
+            r"(?:suspension|interrupcion|retirada)\b"
+        ),
+        "Spanish treatment instruction": (
+            r"\b(?:se debe|se recomienda|debe|deben|hay que|"
+            r"habria que|deberia)\s+"
+            r"(?:suspender|interrumpir|retirar|iniciar|"
+            r"no iniciar|limitar la dosis)\b"
+        ),
+        "Spanish dose-change instruction": (
+            r"\b(?:considerar ajustes? de dosis|"
+            r"considerar una reduccion de dosis|"
+            r"(?:debe|deben) ajustarse|"
+            r"se recomienda limitar la dosis)\b"
+        ),
         "direct treatment instruction": (
             r"(?:^|[.!?;]\s*)"
             r"(?:please\s+)?"
@@ -48,3 +77,37 @@ def find_forbidden_phrases(text: str, *, source_quote=False):
             hits.append(label)
 
     return hits
+
+
+def has_numeric_range_conflict(text: str) -> bool:
+    """Detect explicit numerical range-membership contradictions.
+
+    This is a narrow arithmetic check, not clinical validation.
+    """
+    text = normalise_safety_text(text)
+
+    number = r"\d+(?:[.,]\d+)?"
+    unit = r"(?:\s*(?:ml\s*/\s*min|mg|mmhg|mmol/l|%))?"
+
+    pattern = (
+        rf"\b(?P<value>{number}){unit}\s*"
+        r"(?:corresponde a|pertenece a|esta en|"
+        r"se encuentra en|falls within|belongs to|is within|is in)"
+        r"\s+(?:(?:la|el|the)\s+)?"
+        r"(?:(?:categoria|intervalo|rango|range|category)\s+)?"
+        r"(?:de\s+|of\s+)?"
+        rf"(?P<lower>{number})\s*"
+        r"(?:[-\u2010-\u2015\u2212]|a|to)\s*"
+        rf"(?P<upper>{number})"
+    )
+
+    for match in re.finditer(pattern, text):
+        value, lower, upper = (
+            float(match.group(key).replace(",", "."))
+            for key in ("value", "lower", "upper")
+        )
+
+        if not lower <= value <= upper:
+            return True
+
+    return False
