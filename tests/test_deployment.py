@@ -59,27 +59,3 @@ def test_partial_coverage_is_visible_before_app_launch(hosted_startup):
     assert not app.exception
     assert any("65222" in item.value for item in app.warning)
     launch.assert_called_once()
-
-
-def test_fresh_host_restores_valid_rules_snapshot_before_preparation(hosted_startup, monkeypatch, tmp_path):
-    from src import config
-    from src.Cascades.reglas import load_drug_info
-    from src.main import load_catalogue
-
-    destination = tmp_path / "processed" / "prescriptions.json"
-    monkeypatch.setattr(config, "PRESCRIPTIONS_FILE", destination)
-    prepare, _, launch = hosted_startup
-
-    def check_restored_snapshot(registrations):
-        codes = load_drug_info(destination)
-        assert set(load_catalogue()) <= codes.keys()
-        assert codes["68339"]["active_ingredients"] == codes["85780"]["active_ingredients"]
-        assert not destination.with_suffix(".json.tmp").exists()
-        return {"still_missing": []}
-
-    prepare.side_effect = check_restored_snapshot
-    app = AppTest.from_file(PROJECT_ROOT / "app_deploy/streamlit_app.py").run()
-    assert not app.exception
-    assert not app.error
-    prepare.assert_called_once()
-    launch.assert_called_once()

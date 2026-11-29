@@ -16,31 +16,50 @@ The local snapshot does not include therapeutic-indication section 4.1. For focu
 
 Extract the project ZIP first (or clone the repository), then open a terminal in the folder containing `MAIN.ipynb`, `requirements.txt` and `src/`. A new Git repository is not required. Keep the notebook inside this folder; paths resolve relative to the project, not to the original computer.
 
-Use Python 3.13 to match the current local environment and [uv](https://docs.astral.sh/uv/getting-started/installation/). Dependency versions are not pinned, so a fresh installation is not an exact reproduction of the existing environment. From the repository root:
+Install [Python 3.13](https://www.python.org/downloads/) before continuing. Python 3.13 is the version used for local testing and deployment. The setup below uses Python's built-in virtual environments and pip; no additional package-management tool is required. Dependency versions are not pinned, so a fresh installation may resolve different package versions.
+
+**Windows (PowerShell or Command Prompt)**
 
 ```powershell
-uv venv --python 3.13 .venv
-uv pip install -r requirements.txt
+py -3.13 -m venv .venv
+.venv\Scripts\python -m pip install --upgrade pip
+.venv\Scripts\python -m pip install -r requirements.txt
 ```
 
-Alternatively, create the environment with `py -m venv .venv`, then install with `.venv\Scripts\python -m pip install -r requirements.txt`. The root `requirements.txt` is shared by local use and deployment.
+If `py` is unavailable but Python 3.13 is installed and on PATH, use `python -m venv .venv` for the first command. Check `python --version` first. If neither command is found, install Python and reopen the terminal.
 
-To activate the environment:
+**macOS / Linux**
 
-| Terminal | Command |
-| --- | --- |
-| Windows PowerShell | `.venv\Scripts\Activate.ps1` |
-| Windows Command Prompt | `.venv\Scripts\activate.bat` |
-| macOS / Linux | `source .venv/bin/activate` |
+```bash
+python3.13 -m venv .venv
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -r requirements.txt
+```
 
-You can also call `.venv\Scripts\python` directly on Windows without activation. The commands below assume the repository root as the working directory.
+If your Python installation reports that `venv` is unavailable, install the matching virtual-environment component using your operating system's package manager, then retry. The first dependency installation includes PyTorch and may take time.
+
+All commands must run from the extracted project folder. Activation is optional: calling the environment's Python directly ensures that installation and execution use the same environment. On macOS/Linux, use `.venv/bin/python` wherever later commands show `.venv\Scripts\python`. The root `requirements.txt` is shared by notebook use, the local app and deployment.
 
 ## 2. Prepare the API key
 
-Copy `.env.example` to `.env` and set `GROQ_API_KEY` for model calls:
+Copy `.env.example` to `.env`, then open `.env` in a text editor and replace `your_groq_api_key_here` with your own Groq API key. The key is required for live answers and grading.
+
+Windows PowerShell:
 
 ```powershell
 Copy-Item .env.example .env
+```
+
+Windows Command Prompt:
+
+```bat
+copy .env.example .env
+```
+
+macOS / Linux:
+
+```bash
+cp .env.example .env
 ```
 
 Keep `.env` private. Paths and default model/retrieval settings are in `src/config.py`; `GROQ_MODEL` can override the default model. Rules-only checks need no API key. Retrieval needs the CIMA index and E5 embedding model, which may download on first use.
@@ -72,7 +91,7 @@ On Windows, launch JupyterLab without activating the environment:
 .venv\Scripts\python -m jupyterlab MAIN.ipynb
 ```
 
-On macOS/Linux, use `.venv/bin/python` in place of `.venv\Scripts\python`. Select the project's `.venv` Python kernel in JupyterLab.
+On macOS/Linux, use `.venv/bin/python` in place of `.venv\Scripts\python`. Select the Python kernel belonging to the project's `.venv` environment in JupyterLab. Launching JupyterLab with the command above uses that environment. If your editor does not list it, select `.venv/Scripts/python.exe` (Windows) or `.venv/bin/python` (macOS/Linux) as the interpreter.
 
 The notebook is organized into three parts:
 
@@ -84,7 +103,7 @@ The notebook is organized into three parts:
 
 Run A first, then B or C. To switch individual cases, rerun section 2 and the relevant sections 3-6; data preparation need not run again just because the patient/question changed. Restart the kernel after changing imported Python modules.
 
-Setup uses the existing preparation functions: it validates the cascade file, reuses or prepares the nomenclator, downloads sections for missing catalogue medicines, and creates/rebuilds the index when absent or inconsistent with local fragments. First setup needs internet access for missing AEMPS/CIMA resources and the E5 embedding model. A partial download can leave missing coverage; inspect the setup output before testing.
+Setup uses the existing preparation functions: it validates the cascade file, reuses the local nomenclator or restores the bundled snapshot (downloading it only if neither is available), downloads sections for missing catalogue medicines, and creates/rebuilds the index when absent or inconsistent with local fragments. First setup needs internet access for missing AEMPS/CIMA resources and the E5 embedding model. A partial download can leave missing coverage; inspect the setup output before testing.
 
 The setup parameters have separate meanings:
 
@@ -149,13 +168,13 @@ Generate missing stored interaction answers explicitly with `python -m src.Rag.g
 
 The existing hosted entry point is `app_deploy/streamlit_app.py`. It runs the same root `app.py` and uses the root `requirements.txt`.
 
-The hosted wrapper now prepares shared resources automatically before launching the app, using the same `prepare_notebook_data()` function as notebook part A. If the parsed nomenclator is missing, it first restores `data/demo/prescriptions.json.gz`, a compressed copy of the existing AEMPS-derived rules snapshot. This avoids the official ZIP download returning HTTP 403 on the deployed server. The normal data preparation validates the restored file, downloads missing CIMA sections, builds or reuses the index, and loads the E5 search model. Successful setup is cached across users and app reruns for the current server process. A server restart/cache clear runs the check again; fresh servers may need to download resources again.
+The hosted wrapper now prepares shared resources automatically before launching the app, using the same `prepare_notebook_data()` function as notebook part A. Shared data setup, used by both the notebook and hosted wrapper, restores `data/demo/prescriptions.json.gz` if the parsed nomenclator is missing; this is a compressed copy of the existing AEMPS-derived rules snapshot. This avoids the official ZIP download returning HTTP 403 on the deployed server. The normal data preparation validates the restored file, downloads missing CIMA sections, builds or reuses the index, and loads the E5 search model. Successful setup is cached across users and app reruns for the current server process. A server restart/cache clear runs the check again; fresh servers may need to download resources again.
 
 Startup makes **no Groq calls**, but needs internet access to CIMA and the embedding-model host when resources are missing. The bundled rules snapshot avoids a fresh nomenclator download; existing parsed data is never overwritten. Existing local files are reused. If setup fails, the app stops with a setup error and a **Retry setup** button; inspect the hosting logs before retrying. If only some medicine sources are missing, it displays a coverage warning and opens the app with those limitations. Provisioning fresh sources does not reproduce the frozen benchmark snapshot automatically.
 
 Include `data/demo/prescriptions.json.gz` in the deployment commit (about 1.7 MiB). There is no need to commit `.env`, the local virtual environment, the ignored processed-data folder, model cache or Chroma index for this automatic-startup route. First startup may take several minutes; actual hosted downloads and available server memory still need testing.
 
-The bundled nomenclator is a fixed snapshot derived from the [AEMPS prescription nomenclator](https://www.aemps.gob.es/informa/notasinformativas/medicamentosusohumano-3/2014-muh/ni-muh_6-2014-nomenclator/), not a claim of current medicine data. Its uncompressed SHA256 is `4b79e96fb0f84a66783564cd4929262a90ed12a6d09e7022ba58397e30825678`. Notebook setup and local app logic remain unchanged.
+The bundled nomenclator is a fixed snapshot derived from the [AEMPS prescription nomenclator](https://www.aemps.gob.es/informa/notasinformativas/medicamentosusohumano-3/2014-muh/ni-muh_6-2014-nomenclator/), not a claim of current medicine data. Its uncompressed SHA256 is `4b79e96fb0f84a66783564cd4929262a90ed12a6d09e7022ba58397e30825678`. Notebook and hosted setup share this restoration path; existing parsed nomenclator files are reused.
 
 ### Streamlit Community Cloud
 

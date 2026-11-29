@@ -109,3 +109,37 @@ def test_update_check_collects_all_pages(monkeypatch):
     result = ingesta.check_cima_updates(["1"], "10/11/2026")[0]
     assert result["check"] == "completed"
     assert result["changes"] == [{"change": 1}, {"change": 2}]
+
+
+def test_fresh_setup_restores_bundled_nomenclator_without_download(tmp_path, monkeypatch):
+    from src.Cascades.reglas import load_drug_info
+    from src.Data import download_nomenclator
+    from src.main import load_catalogue
+
+    destination = tmp_path / "processed" / "prescriptions.json"
+    monkeypatch.setattr(ingesta, "PRESCRIPTIONS_FILE", destination)
+    monkeypatch.setattr(download_nomenclator, "download_zip",
+                        lambda *a, **kw: pytest.fail("Bundled setup must not download the nomenclator"))
+    assert "Restored" in ingesta.ensure_nomenclator()
+    codes = load_drug_info(destination)
+    assert set(load_catalogue()) <= codes.keys()
+    assert codes["68339"]["active_ingredients"] == codes["85780"]["active_ingredients"]
+    assert not destination.with_suffix(".json.tmp").exists()
+    original = destination.read_bytes()
+    assert "Reused" in ingesta.ensure_nomenclator()
+    assert destination.read_bytes() == original
+
+
+def test_invalid_bundled_snapshot_does_not_create_prescriptions(tmp_path, monkeypatch):
+    import gzip
+
+    snapshot = tmp_path / "demo" / "prescriptions.json.gz"
+    snapshot.parent.mkdir()
+    snapshot.write_bytes(gzip.compress(b'{"prescripciones": []}'))
+    destination = tmp_path / "processed" / "prescriptions.json"
+    monkeypatch.setattr(ingesta, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(ingesta, "PRESCRIPTIONS_FILE", destination)
+    with pytest.raises(ValueError, match="no usable medicine records"):
+        ingesta.ensure_nomenclator()
+    assert not destination.exists()
+    assert not destination.with_suffix(".json.tmp").exists()

@@ -6,11 +6,13 @@ Optional remote update checks report changes without refreshing the dataset.
 """
 
 import json
+import gzip
 from datetime import datetime
 
 from src.config import (
     CASCADES_FILE, COLLECTION_NAME, DATABASE_DIR, FRAGMENTS_FILE,
     NOMENCLATOR_DIR, NOMENCLATOR_XML_FILE, NOMENCLATOR_ZIP_FILE, PRESCRIPTIONS_FILE,
+    DATA_DIR,
 )
 from src.Rag.verificacion import Fragment
 
@@ -31,7 +33,7 @@ def load_fragments() -> list[dict]:
 
 
 def ensure_nomenclator() -> str:
-    """Reuse parsed prescriptions, or prepare them from local XML/ZIP or AEMPS."""
+    """Reuse parsed prescriptions, restore the bundled snapshot, or download."""
     from src.Cascades.reglas import load_drug_info
     from src.Data import download_nomenclator, parse_nomenclator
 
@@ -39,6 +41,18 @@ def ensure_nomenclator() -> str:
         if not load_drug_info(PRESCRIPTIONS_FILE):
             raise ValueError("The local nomenclator has no usable medicine records.")
         return "Reused validated nomenclator."
+    snapshot = DATA_DIR / "demo" / "prescriptions.json.gz"
+    if snapshot.exists():
+        PRESCRIPTIONS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        temporary = PRESCRIPTIONS_FILE.with_suffix(".json.tmp")
+        try:
+            temporary.write_bytes(gzip.decompress(snapshot.read_bytes()))
+            if not load_drug_info(temporary):
+                raise ValueError("The bundled nomenclator has no usable medicine records.")
+            temporary.replace(PRESCRIPTIONS_FILE)
+        finally:
+            temporary.unlink(missing_ok=True)
+        return "Restored validated bundled nomenclator snapshot."
     if not NOMENCLATOR_XML_FILE.exists():
         if not NOMENCLATOR_ZIP_FILE.exists():
             download_nomenclator.download_zip(
