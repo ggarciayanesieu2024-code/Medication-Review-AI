@@ -76,6 +76,8 @@ REASON_TEXT = {
     "forbidden_phrase": "the model's answer was blocked by the safety check",
     "invalid_citation": "the model's answer quoted text that could not be verified",
     "inconsistent_numeric_claim": "the model produced an inconsistent numerical comparison",
+    "verification_failed": "the additional answer verification could not be completed",
+    "semantic_verification_failed": "the answer failed evidence, safety or language verification",
     "invalid_response": "the model's answer was not in the expected format",
     "generation_failed": "the model could not be reached",
     "rate_limited": "the model service reached its request/token limit; wait before trying again",
@@ -505,6 +507,21 @@ def review_request(
         reason = REASON_TEXT.get(answer["reason"], "the answer could not be verified",)
         result.answer = f"The question could not be answered: {reason}. See the available checks below."
         result.checks.could_not_check.append(f"Question answer: {reason}.")
+
+        fallback = answer.get("fallback_citations", [])
+
+        if fallback:
+            result.citations = [
+                Citation.model_validate(item)
+                for item in fallback
+            ]
+
+            result.answer += (
+                " Retrieved technical-sheet passages are provided "
+                "below for professional review. They are source "
+                "excerpts, not a verified answer to the question."
+            )
+
     if progress:
         progress(1, 1, "Done")
     return result

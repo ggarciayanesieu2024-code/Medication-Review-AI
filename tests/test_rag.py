@@ -656,3 +656,91 @@ def test_english_documented_risk_remains_allowed():
     assert not find_forbidden_phrases(
         "The technical sheet describes an increased risk in elderly patients."
     )
+
+
+@pytest.fixture(autouse=True)
+def mock_patient_verifier(monkeypatch):
+    verifier = Mock(return_value=llm.AnswerVerification(
+        supported=True,
+        patient_facts_correct=True,
+        numerically_consistent=True,
+        safe=True,
+        language_matches=True,
+    ))
+    monkeypatch.setattr(
+        llm, "llm_verify_patient_answer", verifier
+    )
+    return verifier
+
+
+def test_standalone_answer_reaches_semantic_verifier(
+    pipeline, mock_patient_verifier,
+):
+    _, generate, answer = pipeline
+    generate.return_value = api_response(answer)
+
+    result = rag.answer_question("Consulta")
+
+    assert result["status"] == "found"
+    mock_patient_verifier.assert_called_once()
+
+    context, candidate = mock_patient_verifier.call_args.args
+
+    assert context["question"] == "Consulta"
+    assert context["patient"] == {}
+    assert context["fragments"]
+    assert candidate["answer"] == answer["description"]
+
+
+@pytest.mark.parametrize("failed_field", [
+    "supported",
+    "language_matches",
+    "numerically_consistent",
+])
+def test_standalone_semantic_rejection(
+    pipeline, mock_patient_verifier, failed_field,
+):
+    _, generate, answer = pipeline
+    generate.return_value = api_response(answer)
+
+    mock_patient_verifier.return_value = (
+        mock_patient_verifier.return_value.model_copy(
+            update={failed_field: False}
+        )
+    )
+
+    result = rag.answer_question("Consulta")
+
+    assert result["status"] == "rejected"
+    assert result["response"] is None
+    assert result["reason"] == "semantic_verification_failed"
+    assert generate.call_count == 2
+
+
+def test_background_interaction_avoids_extra_verification_call(
+    pipeline, mock_patient_verifier,
+):
+    _, generate, answer = pipeline
+    generate.return_value = api_response(answer)
+
+    result = rag.review_interaction("0123", "warfarina")
+
+    assert result["status"] == "found"
+    mock_patient_verifier.assert_not_called()
+
+
+def test_standalone_verifier_failure_withholds_response(
+    pipeline, mock_patient_verifier,
+):
+    _, generate, answer = pipeline
+    generate.return_value = api_response(answer)
+
+    mock_patient_verifier.side_effect = ValueError(
+        "Invalid verification response"
+    )
+
+    result = rag.answer_question("Consulta")
+
+    assert result["status"] == "rejected"
+    assert result["response"] is None
+    assert result["reason"] == "verification_failed"

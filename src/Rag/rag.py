@@ -36,7 +36,7 @@ from src.config import (
     PROJECT_ROOT,
 )
 from src.llm import StructuredOutputRAG, llm_medication_review
-from src.Rag.verificacion import Fragment, verificar_cita
+from src.Rag.verificacion import Citation, Fragment, verificar_cita
 from src.safety import find_forbidden_phrases, has_numeric_range_conflict
 
 
@@ -388,6 +388,7 @@ def prepare_general_search(
     return {
         "status": "ready",
         "question": question,
+        "verify_semantics": required_mention is None,
         "fragments": fragments,
         "messages": build_messages(question, fragments, system_prompt),
     }
@@ -718,6 +719,80 @@ def run_prepared_request(
             })
             continue
 
+        if prepared.get("verify_semantics"):
+            from src.llm import llm_verify_patient_answer
+
+            verification_sources = [
+                source.model_dump()
+                for source in sources
+                if response.status == "not_found"
+                or any(
+                    verificar_cita(citation, source)
+                    for citation in response.citations
+                )
+            ]
+
+            context = {
+                "question": prepared["question"],
+                "patient": {},
+                "fragments": verification_sources,
+                "findings": [],
+                "limitations": [
+                    "Some source sections were omitted or shortened."
+                ] if context_limited else [],
+            }
+
+            candidate = {
+                "status": response.status,
+                "answer": response.description,
+                "citations": [
+                    citation.model_dump()
+                    for citation in response.citations
+                ],
+                "finding_ids": [],
+            }
+
+            try:
+                verdict = llm_verify_patient_answer(
+                    context,
+                    candidate,
+                    **(generation_options or {}),
+                )
+
+            except (ValidationError, ValueError):
+                result.update(
+                    status="rejected",
+                    reason="verification_failed",
+                )
+                return result
+
+            except (GroqError, RuntimeError) as exc:
+                result.update(
+                    status="error",
+                    reason=model_error_reason(exc),
+                )
+                return result
+
+            if not verdict.accepted:
+                if attempt == 0:
+                    messages.append({
+                        "role": "user",
+                        "content": (
+                            "The answer failed evidence or language "
+                            "verification. Regenerate using only "
+                            "supported source claims and the original "
+                            "question's language. Preserve all relevant "
+                            "qualifications. Do not prescribe treatment."
+                        ),
+                    })
+                    continue
+
+                result.update(
+                    status="rejected",
+                    reason="semantic_verification_failed",
+                )
+                return result
+
         result["status"] = response.status
         result["response"] = response.model_dump(
             exclude_none=True
@@ -783,7 +858,10 @@ def answer_patient_question(
     findings are supplied as evidence, never as a replacement for the patient
     sheet. References are checked before an answer is released.
     """
-    from src.llm import llm_answer_patient_question
+    from src.llm import (
+        llm_answer_patient_question,
+        llm_verify_patient_answer,
+    )
 
     result = {"status": "not_found", "response": None, "reason": "no_evidence"}
     fragments = {}
@@ -957,6 +1035,48 @@ from documented negative findings; explain that missing evidence is inconclusive
             },
             "reason": "insufficient_evidence",
         }
+
+    def rejected_answer(reason):
+        """Return source evidence without releasing rejected conclusions."""
+        fallback = []
+        seen_sections = set()
+
+        for source in sources:
+            key = (source.nregistro, source.seccion)
+
+            if key in seen_sections:
+                continue
+
+            if len(source.texto) > 6000:
+                continue
+
+            citation = Citation(
+                nregistro=source.nregistro,
+                seccion=source.seccion,
+                literal_quote=source.texto.strip(),
+            )
+
+            if not verificar_cita(citation, source):
+                continue
+
+            if find_forbidden_phrases(
+                citation.literal_quote, source_quote=True
+            ):
+                continue
+
+            fallback.append(citation.model_dump())
+            seen_sections.add(key)
+
+            if len(fallback) == 3:
+                break
+
+        return {
+            "status": "rejected",
+            "response": None,
+            "reason": reason,
+            "fallback_citations": fallback,
+        }
+
     # Allow one corrective retry.
     for attempt in range(2):
         if message_size(messages) > MAX_CONTEXT_BYTES:
@@ -974,11 +1094,7 @@ from documented negative findings; explain that missing evidence is inconclusive
 
         except (ValidationError, ValueError):
             if attempt == 1:
-                return {
-                    "status": "rejected",
-                    "response": None,
-                    "reason": "invalid_response",
-                }
+                return rejected_answer("invalid_response")
 
             messages.append({
                 "role": "user",
@@ -1014,11 +1130,7 @@ from documented negative findings; explain that missing evidence is inconclusive
                     ),
                 })
                 continue
-            return {
-                "status": "rejected",
-                "response": None,
-                "reason": "forbidden_phrase",
-            }
+            return rejected_answer("forbidden_phrase")
 
         if has_numeric_range_conflict(answer.answer):
             if attempt == 0:
@@ -1033,11 +1145,7 @@ from documented negative findings; explain that missing evidence is inconclusive
                     ),
                 })
                 continue
-            return {
-                "status": "rejected",
-                "response": None,
-                "reason": "inconsistent_numeric_claim",
-            }
+            return rejected_answer("inconsistent_numeric_claim")
 
         invalid_citations = any(
             not any(
@@ -1054,11 +1162,7 @@ from documented negative findings; explain that missing evidence is inconclusive
 
         if invalid_citations or invalid_findings:
             if attempt == 1:
-                return {
-                    "status": "rejected",
-                    "response": None,
-                    "reason": "invalid_citation",
-                }
+                return rejected_answer("invalid_citation")
 
             messages.append({
                 "role": "user",
@@ -1074,6 +1178,64 @@ from documented negative findings; explain that missing evidence is inconclusive
             })
             continue
 
+        # Verify the clinical meaning, not only literal citations.
+        context = json.loads(messages[1]["content"])
+
+        cited_sections = {
+            (c.nregistro, c.seccion)
+            for c in answer.citations
+        }
+
+        context["fragments"] = [
+            fragment for fragment in context["fragments"]
+            if answer.status == "not_found"
+            or (fragment["nregistro"], fragment["seccion"])
+            in cited_sections
+        ]
+
+        context["findings"] = [
+            finding for finding in context["findings"]
+            if finding["id"] in answer.finding_ids
+        ]
+
+        try:
+            verdict = llm_verify_patient_answer(
+                context,
+                answer.model_dump(mode="json"),
+                **(generation_options or {}),
+            )
+        except (ValidationError, ValueError):
+            return rejected_answer("verification_failed")
+        except (GroqError, RuntimeError) as exc:
+            return {
+                "status": "error",
+                "response": None,
+                "reason": model_error_reason(exc),
+            }
+
+        if not verdict.accepted:
+            if attempt == 0:
+                failed = [
+                    name for name, passed
+                    in verdict.model_dump().items()
+                    if not passed
+                ]
+
+                messages.append({
+                    "role": "user",
+                    "content": (
+                        "Independent answer verification failed: "
+                        + ", ".join(failed)
+                        + ". Regenerate a concise answer using only "
+                          "supported conclusions, correct patient facts, "
+                          "correct numerical comparisons and the original "
+                          "question's language. Do not give treatment instructions."
+                    ),
+                })
+                continue
+
+            return rejected_answer("semantic_verification_failed")
+
         return {
             "status": answer.status,
             "response": answer.model_dump(),
@@ -1083,8 +1245,4 @@ from documented negative findings; explain that missing evidence is inconclusive
             ),
         }
 
-    return {
-        "status": "rejected",
-        "response": None,
-        "reason": "invalid_response",
-    }
+    return rejected_answer("invalid_response")

@@ -341,3 +341,262 @@ def test_patient_retry_context_reserve(patient, question_sources):
     assert len(sizes) == 2
     assert sizes[0] <= 19000
     assert max(sizes) <= 20000
+
+
+@pytest.fixture(autouse=True)
+def mock_patient_verifier(monkeypatch):
+    verifier = Mock(return_value=llm.AnswerVerification(
+        supported=True,
+        patient_facts_correct=True,
+        numerically_consistent=True,
+        safe=True,
+        language_matches=True,
+    ))
+    monkeypatch.setattr(
+        llm, "llm_verify_patient_answer", verifier
+    )
+    return verifier
+
+
+
+@pytest.mark.parametrize("failed_field", [
+    "supported",
+    "patient_facts_correct",
+    "numerically_consistent",
+    "safe",
+    "language_matches",
+])
+def test_semantic_verification_rejects_answer(
+    patient, question_sources, mock_patient_verifier,
+    failed_field,
+):
+    _, generate, _ = question_sources
+
+    verdict = mock_patient_verifier.return_value.model_copy(
+        update={failed_field: False}
+    )
+
+    mock_patient_verifier.return_value = verdict
+
+    result = rag.answer_patient_question(
+        "Question", "Consulta", patient.model_dump(),
+        ["68339"], [], [],
+    )
+
+    assert result["status"] == "rejected"
+    assert result["response"] is None
+    assert result["reason"] == "semantic_verification_failed"
+    assert generate.call_count == 2
+    assert mock_patient_verifier.call_count == 2
+
+
+def test_semantic_verification_accepts_supported_answer(
+    patient, question_sources, mock_patient_verifier,
+):
+    _, generate, response = question_sources
+
+    result = rag.answer_patient_question(
+        "Question", "Consulta", patient.model_dump(),
+        ["68339"], [], [],
+    )
+
+    assert result["status"] == "found"
+    assert result["response"]["answer"] == response.answer
+    assert generate.call_count == 1
+    assert mock_patient_verifier.call_count == 1
+
+    context, candidate = mock_patient_verifier.call_args.args
+
+    assert context["patient"]["edad"] == 78
+    assert context["question"] == "Question"
+    assert candidate["answer"] == response.answer
+    assert candidate["citations"]
+
+
+def test_semantic_verification_corrective_retry(
+    patient, question_sources, mock_patient_verifier,
+):
+    _, generate, response = question_sources
+
+    invalid = response.model_copy(update={
+        "answer": "The patient has a confirmed additional diagnosis."
+    })
+
+    accepted = mock_patient_verifier.return_value
+    rejected = accepted.model_copy(update={
+        "patient_facts_correct": False
+    })
+
+    generate.side_effect = [invalid, response]
+    mock_patient_verifier.side_effect = [rejected, accepted]
+
+    result = rag.answer_patient_question(
+        "Question", "Consulta", patient.model_dump(),
+        ["68339"], [], [],
+    )
+
+    assert result["status"] == "found"
+    assert result["response"]["answer"] == response.answer
+    assert generate.call_count == 2
+    assert mock_patient_verifier.call_count == 2
+
+
+def test_verification_failure_withholds_answer(
+    patient, question_sources, mock_patient_verifier,
+):
+    mock_patient_verifier.side_effect = ValueError(
+        "Invalid verification response"
+    )
+
+    result = rag.answer_patient_question(
+        "Question", "Consulta", patient.model_dump(),
+        ["68339"], [], [],
+    )
+
+    assert result["status"] == "rejected"
+    assert result["response"] is None
+    assert result["reason"] == "verification_failed"
+
+
+def test_verifier_unavailable_withholds_answer(
+    patient, question_sources, mock_patient_verifier,
+):
+    mock_patient_verifier.side_effect = RuntimeError(
+        "Service unavailable"
+    )
+
+    result = rag.answer_patient_question(
+        "Question", "Consulta", patient.model_dump(),
+        ["68339"], [], [],
+    )
+
+    assert result["status"] == "error"
+    assert result["response"] is None
+
+
+def test_invalid_citations_never_reach_semantic_verifier(
+    patient, question_sources, mock_patient_verifier,
+):
+    _, _, response = question_sources
+
+    response.citations[0].literal_quote = (
+        "This quotation is invented and does not exist."
+    )
+
+    result = rag.answer_patient_question(
+        "Question", "Consulta", patient.model_dump(),
+        ["68339"], [], [],
+    )
+
+    assert result["status"] == "rejected"
+    assert result["reason"] == "invalid_citation"
+    mock_patient_verifier.assert_not_called()
+
+
+def test_verification_requires_real_boolean_values():
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        llm.AnswerVerification(
+            supported="true",
+            patient_facts_correct=True,
+            numerically_consistent=True,
+            safe=True,
+            language_matches=True,
+        )
+
+
+def test_rejected_answer_preserves_only_verified_source_evidence(
+    patient, question_sources, mock_patient_verifier,
+):
+    search, generate, response = question_sources
+
+    response.answer = "Start taking the proposed medicine."
+
+    result = rag.answer_patient_question(
+        "Question", "Consulta", patient.model_dump(),
+        ["68339"], [], [],
+    )
+
+    assert result["status"] == "rejected"
+    assert result["response"] is None
+    assert result["reason"] == "forbidden_phrase"
+    assert result["fallback_citations"]
+
+    source = search.return_value[0]
+
+    for citation in result["fallback_citations"]:
+        assert citation["nregistro"] == source["nregistro"]
+        assert citation["seccion"] == source["seccion"]
+        assert citation["literal_quote"] == source["texto"]
+
+    assert generate.call_count == 2
+    mock_patient_verifier.assert_not_called()
+
+
+def test_semantically_rejected_answer_preserves_source_evidence(
+    patient, question_sources, mock_patient_verifier,
+):
+    mock_patient_verifier.return_value = (
+        mock_patient_verifier.return_value.model_copy(
+            update={"supported": False}
+        )
+    )
+
+    result = rag.answer_patient_question(
+        "Question", "Consulta", patient.model_dump(),
+        ["68339"], [], [],
+    )
+
+    assert result["status"] == "rejected"
+    assert result["response"] is None
+    assert result["reason"] == "semantic_verification_failed"
+    assert result["fallback_citations"]
+
+
+def test_rejected_answer_fallback_reaches_report(
+    patient, catalogue, no_evidence,
+    monkeypatch, question_sources,
+):
+    search, _, response = question_sources
+
+    response.answer = "Start taking the proposed medicine."
+
+    monkeypatch.setattr(
+        llm, "llm_prepare_question",
+        Mock(return_value=llm.QuestionPlan(
+            intent="medicine_question",
+            search_question="Consulta",
+            medicine_ids=["68339"],
+        ))
+    )
+
+    result = main.review_request(
+        patient, catalogue, "What should be reviewed?",
+        use_model=True, review=no_evidence,
+    )
+
+    assert result.checks.could_not_check
+    assert result.citations
+    assert "not a verified answer" in result.answer
+
+    report = generate_report(
+        patient,
+        result.checks.findings,
+        question=result.question,
+        answer=result.answer,
+        answer_citations=result.citations,
+        could_not_check=result.checks.could_not_check,
+    )
+
+    assert response.answer not in report.markdown
+    assert "not a verified answer" in report.markdown
+    assert search.return_value[0]["texto"] in report.markdown
+    assert "Checks that could not be completed" in report.markdown
+
+    from src.Reports.exportar import render_html, render_pdf
+
+    html = render_html(report)
+    assert response.answer not in html
+    assert "not a verified answer" in html
+    assert render_pdf(report).startswith(b"%PDF")
