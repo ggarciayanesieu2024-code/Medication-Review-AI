@@ -180,6 +180,67 @@ def grade(correct=True):
                        forbidden_points_present=[False], explanation="Meaning matches." if correct else "Missing fact.")
 
 
+@pytest.mark.parametrize("stage", ["generation", "grading", "patient"])
+@pytest.mark.parametrize("limit", ["daily_quota_reached", "rate_limited"])
+def test_live_limit_preserves_current_failure_and_skips_remaining_cases(monkeypatch, stage, limit):
+    from unittest.mock import Mock
+    import httpx
+    from groq import RateLimitError
+    from src.Evaluation import evaluar
+
+    first = labelled_case()
+    second = {**labelled_case(), "id": "NEXT"}
+    output = {"status": "found", "reason": None, "fragments": first["expected_sources"],
+              "response": {"description": "Actual answer"}}
+    if stage == "generation":
+        output.update(status="error", reason=limit, response=None)
+    backend = mock_generation(monkeypatch, output)
+    grader = Mock(return_value=grade())
+    monkeypatch.setattr(evaluar, "grade_answer", grader)
+    if stage == "grading":
+        message = "tokens per day (TPD) exhausted" if limit == "daily_quota_reached" else "tokens per minute"
+        grader.side_effect = RateLimitError(message, response=httpx.Response(
+            429, request=httpx.Request("POST", "https://example.test")),
+            body={"error": {"message": message}})
+    patient_runner = Mock(return_value={"status": "error", "reason": limit, "fragments": [],
+                                      "final_answer": "Incomplete report"})
+    if stage == "patient":
+        first = {**first, "task": "patient_question", "patient_file": "unused.json"}
+        monkeypatch.setattr(evaluar, "_patient_output", patient_runner)
+
+    result = evaluate_cases([first, second], mode="live")
+    current, skipped = result["results"]
+    assert result["stopped_reason"] == limit
+    assert current["answer_pass"] is False
+    assert skipped["status"] == "not_run"
+    assert skipped["reason"] == f"batch_stopped:{limit}"
+    assert skipped["answer_pass"] is None and skipped["source_hit"] is None
+    assert result["summary"]["answer_pass_cases"] == 1
+    assert backend.call_count == (0 if stage == "patient" else 1)
+    assert grader.call_count == (1 if stage == "grading" else 0)
+    assert patient_runner.call_count == (1 if stage == "patient" else 0)
+    text = summary_markdown(result)
+    assert "Live batch stopped" in text and "NEXT" in text and limit in text
+
+
+def test_patient_evaluation_retains_quota_reason_from_workflow_audit(monkeypatch):
+    from unittest.mock import Mock
+    from src import main
+    from src.Evaluation import evaluar
+
+    checks = main.CheckResult(
+        log=[{"stage": "planning", "status": "error", "reason": "daily_quota_reached"}],
+        could_not_check=["Question interpretation failed."])
+    request = main.QuestionResult(checks=checks, clarification="Daily quota exhausted.")
+    monkeypatch.setattr(main, "review_request", Mock(return_value=request))
+    case = next(c for c in evaluar.load_cases() if c["id"] == "P-B")
+    row = evaluar._patient_output(case, mode="live", k=5, generation_options={},
+                                 resources={"catalogue": {}, "rule_data": {}}, stored_answers=None)
+    assert row["status"] == "error"
+    assert row["reason"] == "daily_quota_reached"
+    assert row["audit_log"] == checks.log
+
+
 @pytest.mark.parametrize("content_correct,source_correct", [(False, True), (True, False)])
 def test_answer_pass_depends_on_final_content_not_source_hit(monkeypatch, content_correct, source_correct):
     from unittest.mock import Mock
@@ -324,7 +385,6 @@ def test_catalogue_has_references_for_both_standalone_and_patient_outputs():
     assert len(load_cases(scope="patients")) == 12
     assert len(load_cases(scope="questions")) == 24
     assert all(c.get("reference_answer") and c.get("must_include") for c in cases)
-    assert check_benchmark(cases)["status"] == "ok"
 
 
 

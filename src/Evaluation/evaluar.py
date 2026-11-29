@@ -14,8 +14,10 @@ from pathlib import Path
 from time import perf_counter
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError
+from groq import GroqError
 
 from src.config import EMBEDDING_MODEL, GROQ_MODEL, K_RESULTS, PROJECT_ROOT, TEMPERATURE
+from src.Rag.rag import model_error_reason
 
 CASES_FILE = PROJECT_ROOT / "src/Evaluation/evaluation_cases.json"
 TASKS = {"general", "interaction", "patient_review", "patient_question"}
@@ -105,7 +107,8 @@ def check_benchmark(cases: list[dict], *, root: Path = PROJECT_ROOT) -> dict:
         manifest = json.loads((root / "src/Evaluation/benchmark_manifest.json").read_text(encoding="utf-8"))
         fragments = json.loads((root / "data/processed/fragmentos_cima.json").read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        return {"status": "warning", "issues": [f"Cannot read benchmark snapshot: {type(exc).__name__}"]}
+        return {"status": "warning", "issues": [f"Cannot read benchmark snapshot: {type(exc).__name__}"],
+                "message": "Benchmark comparison unavailable; inspect the issues before claiming reproducibility."}
     for name, expected_hash in manifest["sha256"].items():
         path = root / name
         if not path.is_file():
@@ -145,6 +148,9 @@ def check_benchmark(cases: list[dict], *, root: Path = PROJECT_ROOT) -> dict:
     if case_counts != manifest["rag_cases"]:
         issues.append(f"Case counts differ: recorded {manifest['rag_cases']}, current {case_counts}")
     return {"status": "warning" if issues else "ok", "issues": issues, **counts,
+            "message": ("Local sources or labels differ from the recorded benchmark snapshot. Setup can still "
+                        "complete; inspect the issues before claiming benchmark reproducibility."
+                        if issues else "Local sources and labels match the recorded benchmark snapshot."),
             "evidence_checked": evidence_checked, "case_design": designs}
 
 
@@ -218,8 +224,10 @@ def _patient_output(case: dict, *, mode: str, k: int, generation_options: dict,
     failed = failed or bool(request.clarification and checks.could_not_check)
     status = ("error" if failed else "clarify" if request.clarification else
               "partial" if checks.could_not_check or checks.unchecked else "found")
+    limit_reason = next((x.get("reason") for x in checks.log
+                         if x.get("reason") in {"daily_quota_reached", "rate_limited"}), None)
     return {
-        "status": status, "reason": "workflow_failed" if failed else None, "fragments": [],
+        "status": status, "reason": limit_reason or ("workflow_failed" if failed else None), "fragments": [],
         "final_answer": request.clarification or report.markdown,
         "response": {"answer": report.answer_summary, "report": report.markdown,
                      "clarification": request.clarification},
@@ -300,6 +308,7 @@ def evaluate_cases(cases: list[dict], *, mode: str = "retrieval", k: int = K_RES
                     judge_temperature=judge_options.get("temperature", 0.0), embedding_model=EMBEDDING_MODEL)
     started_at = datetime.now(timezone.utc).isoformat()
     results, resources = [], {}
+    stopped_reason = None
     for number, case in enumerate(cases, 1):
         if progress:
             progress(number, len(cases), case["id"])
@@ -311,6 +320,11 @@ def evaluate_cases(cases: list[dict], *, mode: str = "retrieval", k: int = K_RES
                    grading_status="not_run", grading_reason=None, answer_grade=None,
                    answer_content_match=None, answer_pass=None,
                    **score_retrieval([], []))
+        if stopped_reason:
+            row.update(reason=f"batch_stopped:{stopped_reason}", seconds=0.0,
+                       source_hit=None, source_recall=None, source_mrr=None)
+            results.append(row)
+            continue
         supported = (mode == "live" or (mode == "stored" and task == "patient_review")
                      or (mode == "retrieval" and task not in PATIENT_TASKS))
         if not supported:
@@ -336,7 +350,8 @@ def evaluate_cases(cases: list[dict], *, mode: str = "retrieval", k: int = K_RES
                     row["final_answer"] = (row["response"] or {}).get("description")
                     row.update(score_retrieval(row["fragments"], case.get("expected_sources", [])))
             except Exception as exc:
-                row.update(status="error", reason=type(exc).__name__)
+                row.update(status="error", reason=model_error_reason(exc) if isinstance(exc, GroqError)
+                           else type(exc).__name__)
             if mode != "retrieval":
                 row["label_checks"] = _label_checks(case, row)
                 row["label_match"] = all(row["label_checks"].values()) if row["label_checks"] else None
@@ -352,13 +367,19 @@ def evaluate_cases(cases: list[dict], *, mode: str = "retrieval", k: int = K_RES
                                                        and not any(grade.forbidden_points_present))
                         row["answer_pass"] = row["answer_content_match"] and row["label_match"] is not False
                     except Exception as exc:
-                        row.update(grading_status="error", grading_reason=type(exc).__name__)
+                        row.update(grading_status="error",
+                                   grading_reason=model_error_reason(exc) if isinstance(exc, GroqError)
+                                   else type(exc).__name__, grading_error_type=type(exc).__name__)
             elif grade_answers:
                 row["grading_status"] = "unlabelled"
         row["seconds"] = round(perf_counter() - started, 3)
         results.append(row)
+        if mode == "live":
+            stopped_reason = next((reason for reason in (row.get("reason"), row.get("grading_reason"))
+                                   if reason in {"daily_quota_reached", "rate_limited"}), None)
     settings["stored_generated_at"] = resources.get("stored_generated_at")
-    return dict(started_at=started_at, settings=settings, summary=summarise_results(results), results=results)
+    return dict(started_at=started_at, settings=settings, stopped_reason=stopped_reason,
+                summary=summarise_results(results), results=results)
 
 
 def summarise_results(results: list[dict]) -> dict:
@@ -374,7 +395,7 @@ def summarise_results(results: list[dict]) -> dict:
         values = [r[metric] for r in results if r.get(metric) is not None]
         summary[metric] = sum(values) / len(values) if values else None
         summary[metric + "_cases"] = len(values)
-    labelled = [r for r in results if r.get("case", {}).get("expected_sources")]
+    labelled = [r for r in results if r.get("case", {}).get("expected_sources") and r["status"] != "not_run"]
     summary.update(source_labelled_cases=len(labelled),
                    source_unscored_cases=sum(r.get("source_hit") is None for r in labelled),
                    source_hit_all=sum(r.get("source_hit") is True for r in labelled) / len(labelled) if labelled else None)
@@ -411,6 +432,18 @@ def summary_markdown(evaluation: dict, *, retrieval: bool = False) -> str:
                    "Execution, rejection and grading failures cannot pass. Retrieval hits do not affect this score. "
                    "Grading is an LLM estimate against draft labels, not verified clinical accuracy. "
                    "Stored replay is not fresh LLM generation.")]
+    if not retrieval:
+        if evaluation.get("stopped_reason"):
+            lines += ["", f"Live batch stopped: `{evaluation['stopped_reason']}`. Remaining cases were not run. "
+                      "Retry after the provider limit resets; incomplete results do not establish answer quality."]
+        if evaluation.get("results"):
+            lines += ["", "| Case | Execution status | Execution reason | Grading status | Grading reason |",
+                      "| --- | --- | --- | --- | --- |"]
+            for row in evaluation["results"]:
+                values = [row.get(key) for key in
+                          ("id", "status", "reason", "grading_status", "grading_reason")]
+                lines.append("| " + " | ".join(str(value or "—").replace("|", "\\|").replace("\n", " ")
+                                               for value in values) + " |")
     return "\n".join(lines)
 
 

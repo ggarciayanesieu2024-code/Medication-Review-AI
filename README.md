@@ -40,26 +40,28 @@ If your Python installation reports that `venv` is unavailable, install the matc
 
 All commands must run from the extracted project folder. Activation is optional: calling the environment's Python directly ensures that installation and execution use the same environment. On macOS/Linux, use `.venv/bin/python` wherever later commands show `.venv\Scripts\python`. The root `requirements.txt` is shared by notebook use, the local app and deployment.
 
+Check the installation with `.venv\Scripts\python -m pip check`; expect `No broken requirements found.` If you already use `uv`, the optional equivalent is `uv venv --python 3.13 .venv`, followed by `uv pip install --python .venv\Scripts\python.exe -r requirements.txt` (use `.venv/bin/python` on macOS/Linux).
+
 ## 2. Prepare the API key
 
-Copy `.env.example` to `.env`, then open `.env` in a text editor and replace `your_groq_api_key_here` with your own Groq API key. The key is required for live answers and grading.
+If `.env` does not already exist, copy `.env.example` to `.env`, then open `.env` in a text editor and replace `your_groq_api_key_here` with your own Groq API key. Preserve an existing key file. The filename must be `.env`, not `.end` or `.env.txt`. The key is required for live answers and grading.
 
 Windows PowerShell:
 
 ```powershell
-Copy-Item .env.example .env
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
 Windows Command Prompt:
 
 ```bat
-copy .env.example .env
+if not exist .env copy .env.example .env
 ```
 
 macOS / Linux:
 
 ```bash
-cp .env.example .env
+test -f .env || cp .env.example .env
 ```
 
 Keep `.env` private. Paths and default model/retrieval settings are in `src/config.py`; `GROQ_MODEL` can override the default model. Rules-only checks need no API key. Retrieval needs the CIMA index and E5 embedding model, which may download on first use.
@@ -144,6 +146,8 @@ Its parameter cell contains `evaluation_scope` (`all`, `questions` or `patients`
 
 The primary score checks the **final displayed answer or review** against the reference answer, every required point, forbidden claims and applicable structured labels. The separate LLM grader records point-by-point decisions and explanations. Execution errors, rejected outputs and grading failures cannot pass; inspect their reasons before interpreting a low pass rate as answer quality. No successful grading means answer quality was not measured successfully.
 
+Each batch summary includes a per-case table of execution and grading reasons. A quota or rate-limit failure stops scheduling further live cases; remaining cases are marked `not_run` with the stop reason and are not counted as attempted answer grades. Calls already inside the current patient workflow may finish before the batch stops. Retry after the provider limit resets, preferably with one case before a full batch. Generation, verification, retries and separate grading can each consume quota. The current notebook defaults still enable live generation and grading.
+
 Source Hit/Recall/MRR are separate retrieval diagnostics, not answer-accuracy scores. Only source-labelled cases enter those metrics. Use the final inspection cell and `case_index` to compare one expected answer with the actual result, structured checks and grading explanation.
 
 The notebook also compares source/case hashes and labelled evidence with `benchmark_manifest.json`. Freshly downloaded data may differ from the recorded benchmark snapshot. A mismatch is a reproducibility warning; do not silently replace expected hashes to make it pass. Four development questions reuse other cases, reserved cases have already been inspected, and the draft references are not independently established clinical ground truth.
@@ -161,6 +165,15 @@ The same evaluator can be run from the terminal:
 Use `--no-grade` to generate without grading, `--only D01` or `--only P-E3` to select a case, and `--output <path>` to save the complete results. No report file is written unless requested. The default CLI mode is retrieval only; `--help` lists the options. `docs/history/patient_baseline_2026_11_23.json` remains the historical patient-evaluation baseline.
 
 Run regression tests with `.venv\Scripts\python -m pytest -q`. Passing tests checks exercised behavior; it does not establish live answer quality or clinical correctness. Clear notebook outputs before sharing patient experiments.
+
+On Windows, if tests report `PermissionError` / `WinError 5` inside `Temp\pytest-of-...`, rerun with a fresh temporary directory:
+
+```powershell
+$pytestTemp = Join-Path ([System.IO.Path]::GetTempPath()) ("medreview-pytest-" + [guid]::NewGuid().ToString("N"))
+.venv\Scripts\python -m pytest -q -p no:cacheprovider --basetemp "$pytestTemp"
+```
+
+Temporary-file tests exercise reports, data preservation and missing-resource handling without overwriting project data. Keep those tests. Catalogue validation is separate from reproducing the frozen benchmark: freshly downloaded sources can pass regression tests while still producing a benchmark warning. Inspect that warning before claiming reproducibility; do not replace recorded hashes just to clear it. After setup and tests, launch the local app as described in section 5; the hosted entry point and deployment checks are in section 7.
 
 Generate missing stored interaction answers explicitly with `python -m src.Rag.guardar_interacciones`; this command can make live model calls. The single cache is `data/interacciones_guardadas.json`. Its `answers` list is used by the app; older differing records from the former root cache are retained under `historical_cache` for reference and do not count as current coverage.
 

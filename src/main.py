@@ -440,6 +440,7 @@ def review_request(
         )
     except Exception as exc:
         why = REASON_TEXT[model_error_reason(exc)]
+        result.checks.log.append({"stage": "planning", "status": "error", "reason": model_error_reason(exc)})
         result.clarification = ("The question could not be interpreted: " + why
                                 + ". Try again or leave it empty for a standard review.")
         result.checks.could_not_check.append(f"Question interpretation failed ({type(exc).__name__}).")
